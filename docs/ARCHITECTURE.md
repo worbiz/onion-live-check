@@ -30,18 +30,30 @@ Nutzer tippt Adresse
    ├─► OnionAddress.parse()  ── ungültig? ──► INVALID (kein Netzwerkzugriff!)
    │        └─ base32-decode → 35 Bytes → Version 0x03 → Prüfsumme → Public Key
    │
-   ├─► TorRuntimeManager.borrow()  ── Tor bereit? ──► sonst: Bootstrap starten,
-   │                                                            ggf. TOR_UNAVAILABLE
+   ├─► Tor bereit?  ── nein ──► TOR_UNAVAILABLE, **kein Verbindungsversuch**
    │
-   ├─► Socks5Client.connect(onion, port)      ← ATYP=0x03, unaufgelöster Hostname
-   │        ├─ 0x00 → erreichbar
-   │        ├─ 0x01 (sofort) → Tor nicht bereit
-   │        ├─ 0x03/0x04 → kein Descriptor → OFFLINE
+   ├─► Socks5Client.connect(onion, 443)     ← ATYP=0x03, unaufgelöster Hostname
+   │        ├─ eigene Credentials je Versuch → eigener Circuit (IsolateSOCKSAuth)
+   │        ├─ 0x00 → erreichbar   ├─ 0x05 → REACHABLE
+   │        ├─ 0x01/0x03/0x04 → OFFLINE
    │        └─ Timeout → TIMEOUT
-   │        bei Bedarf 2–3 Retries mit frischen Circuits → widersprüchlich? UNSTABLE
+   │        1–3 Versuche → widersprüchliche Ergebnisse → UNSTABLE
    │
-   └─► HttpProbe (TLS + GET /)  ──► ONLINE / REACHABLE + Metadaten
+   └─► HttpProbe (TLS + GET /)  ──► 2xx/3xx: ONLINE · 4xx/5xx/TLS-Fehler: REACHABLE
+           Statuscode · Titel · Server · TLS-Protokoll/Zertifikat · Latenz
+           Redirect außerhalb .onion → verweigert und gemeldet
 ```
+
+### Implementierung
+
+| Schritt | Klasse |
+|---|---|
+| Adressprüfung | `domain/OnionAddress` |
+| Tor-Lebenszyklus | `tor/TorRuntimeManager` |
+| Verbindung | `probe/Socks5Client` |
+| HTTP/TLS | `probe/HttpProbe` |
+| Einordnung | `probe/ErrorTaxonomy` |
+| Ablauf | `probe/ProbeEngine` |
 
 ## TorRuntimeManager
 

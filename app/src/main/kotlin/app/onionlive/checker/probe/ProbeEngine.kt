@@ -1,0 +1,207 @@
+package app.onionlive.checker.probe
+
+import app.onionlive.checker.domain.CheckStatus
+import app.onionlive.checker.domain.OnionAddress
+// Alias, weil in diesem Paket weitere `Result`-Typen liegen (Socks5Client, HttpProbe)
+import app.onionlive.checker.domain.OnionAddress.Companion.Result as AddressResult
+import app.onionlive.checker.tor.TorConnectionState
+import kotlinx.coroutines.delay
+import java.io.IOException
+
+/**
+ * Ergebnis einer vollstaendigen Pruefung - alles, was die UI anzeigt.
+ */
+data class ProbeOutcome(
+    /** Die eingegebene Adresse in kanonischer Form; `null`, wenn sie ungueltig war. */
+    val address: OnionAddress?,
+    /** Was der Nutzer getippt hat - fuer die Fehlermeldung. */
+    val rawInput: String,
+    val status: CheckStatus,
+    val httpStatus: Int? = null,
+    val title: String? = null,
+    val serverHeader: String? = null,
+    val contentType: String? = null,
+    val location: String? = null,
+    val tlsProtocol: String? = null,
+    val tlsCipher: String? = null,
+    val tlsSubject: String? = null,
+    val tlsIssuer: String? = null,
+    val tlsNotAfter: String? = null,
+    val elapsedMs: Long = 0,
+    val attempts: Int = 1,
+    val detail: String? = null,
+    val externalRedirect: Boolean = false,
+)
+
+/**
+ * Verbindet Adresspruefung, Tor, SOCKS und HTTP zu einem Ablauf.
+ *
+ * Reihenfolge:
+ * 1. Adresse **lokal** validieren - ungueltige Adressen verlassen das Geraet nie
+ * 2. Tor bereit? sonst sofort `TOR_UNAVAILABLE`
+ * 3. SOCKS-Verbindung (mit eigener Circuit-Isolation je Versuch)
+ * 4. HTTP/TLS auf derselben Verbindung
+ * 5. Bei mehrdeutigem Ergebnis: erneut versuchen und ggf. `UNSTABLE` melden
+ */
+class ProbeEngine(
+    /** Maximale Anzahl von SOCKS-Versuchen je Pruefung. */
+    private val maxAttempts: Int = 3,
+    /** Wartezeit zwischen zwei Versuchen. */
+    private val retryDelayMs: Long = 1_000,
+    private val socks: Socks5Client = Socks5Client(),
+    private val http: HttpProbe = HttpProbe(),
+) {
+
+    /**
+     * @param socksPort Port des lokalen Tor-SOCKS-Servers
+     * @param torState  aktueller Tor-Zustand (wird bei jedem Versuch neu gelesen)
+     * @param torStateProvider liefert bei jedem Versuch den aktuellen Zustand
+     */
+    suspend fun check(
+        input: String,
+        socksPort: Int,
+        torStateProvider: () -> TorConnectionState,
+    ): ProbeOutcome {
+        // --- 1. lokal pruefen: hier geht nichts ins Netz ---
+        // Qualifiziert, weil in diesem Paket weitere `Result`-Klassen liegen.
+        val parsed = OnionAddress.parse(input)
+        if (parsed is AddressResult.Invalid) {
+            return ProbeOutcome(
+                address = null,
+                rawInput = input.trim(),
+                status = CheckStatus.INVALID,
+                detail = parsed.reason.name,
+            )
+        }
+        val address = (parsed as AddressResult.Valid).address
+
+        // --- 2. bis zu maxAttempts versuchen ---
+        val results = mutableListOf<CheckStatus>()
+        var last: ProbeOutcome? = null
+
+        repeat(maxAttempts.coerceAtLeast(1)) { versuch ->
+            val torState = torStateProvider()
+
+            // Tor ist die Voraussetzung fuer jede Aussage ueber den Dienst.
+            // Ohne bereites Tor wird **nicht** verbunden: das wuerde nur Traffic
+            // erzeugen, den niemand auswerten kann.
+            if (torState != TorConnectionState.Ready) {
+                results += CheckStatus.TOR_UNAVAILABLE
+                last = ProbeOutcome(address, address.host, CheckStatus.TOR_UNAVAILABLE, attempts = versuch + 1)
+                // Retries bringen hier nichts - Tor braucht Sekunden, nicht Millisekunden
+                return@repeat
+            }
+
+            val socksResult = socks.connect(
+                proxyPort = socksPort,
+                host = address.host,
+                port = TARGET_PORT,
+                // Eigene Credentials je Versuch -> eigener Circuit
+                username = "check-$versuch-${address.publicKeyBase32.take(8)}",
+                password = "isolated",
+            )
+
+            val timedOut = socksResult is Socks5Client.Result.NoConnection &&
+                socksResult.detail.contains("timed out", ignoreCase = true)
+
+            val status = ErrorTaxonomy.classify(
+                ErrorTaxonomy.Input(
+                    socks = socksResult,
+                    torState = torState,
+                    timedOut = timedOut,
+                ),
+            )
+
+            if (status != CheckStatus.REACHABLE) {
+                results += status
+                last = ProbeOutcome(address, address.host, status, attempts = versuch + 1, elapsedMs = ms(socksResult))
+                if (versuch < maxAttempts - 1) delay(retryDelayMs)
+                return@repeat
+            }
+
+            // Verbindung steht -> HTTP/TLS auf derselben Verbindung pruefen
+            val httpResult = probeHttp(socksPort, address)
+            val finalStatus = httpResult.toStatus()
+            results += finalStatus
+
+            last = ProbeOutcome(
+                address = address,
+                rawInput = address.host,
+                status = finalStatus,
+                httpStatus = httpResult.httpStatus,
+                title = httpResult.title,
+                serverHeader = httpResult.serverHeader,
+                contentType = httpResult.contentType,
+                location = httpResult.location,
+                tlsProtocol = httpResult.tls?.protocol,
+                tlsCipher = httpResult.tls?.cipherSuite,
+                tlsSubject = httpResult.tls?.subject,
+                tlsIssuer = httpResult.tls?.issuer,
+                tlsNotAfter = httpResult.tls?.notAfter,
+                elapsedMs = httpResult.elapsedMs,
+                attempts = versuch + 1,
+                detail = httpResult.error,
+                externalRedirect = httpResult.externalRedirect,
+            )
+
+            if (finalStatus == CheckStatus.ONLINE) return@repeat
+            if (versuch < maxAttempts - 1) delay(retryDelayMs)
+        }
+
+        val combined = ErrorTaxonomy.combine(results)
+        val base = last ?: return ProbeOutcome(address, address.host, combined)
+
+        return if (combined != base.status) {
+            base.copy(status = combined, detail = "Widerspruechliche Ergebnisse (${results.joinToString()})")
+        } else {
+            base
+        }
+    }
+
+    private fun probeHttp(socksPort: Int, address: OnionAddress): HttpProbe.Result {
+        return try {
+            socks.openConnection(
+                proxyPort = socksPort,
+                host = address.host,
+                port = TARGET_PORT,
+                username = "http-${address.publicKeyBase32.take(8)}",
+                password = "isolated",
+            ).use { socket ->
+                http.probe(socket, address.host, TARGET_PORT)
+            }
+        } catch (e: Socks5Client.SocksFailure) {
+            HttpProbe.Result(error = "SOCKS_${e.reply.name}")
+        } catch (_: IOException) {
+            HttpProbe.Result(error = "IO_ERROR")
+        }
+    }
+
+    private fun ms(result: Socks5Client.Result): Long = when (result) {
+        is Socks5Client.Result.Connected -> result.elapsedMs
+        is Socks5Client.Result.Failed -> result.elapsedMs
+        is Socks5Client.Result.NoConnection -> result.elapsedMs
+    }
+
+    private companion object {
+        const val TARGET_PORT = 443
+    }
+}
+
+/** Ueberfuehrt das HTTP-Ergebnis in einen Status. */
+private fun HttpProbe.Result.toStatus(): CheckStatus {
+    if (httpStatus == null) {
+        return when (error) {
+            // Verbindung stand, aber TLS/HTTP ist defekt: erreichbar, aber kaputt
+            "TLS_HANDSHAKE", "TLS_CERTIFICATE", "IO_ERROR", "PROTOCOL_ERROR" -> CheckStatus.REACHABLE
+            "TIMEOUT" -> CheckStatus.TIMEOUT
+            else -> CheckStatus.UNKNOWN
+        }
+    }
+
+    return when {
+        // 2xx und 3xx: der Dienst ist da und antwortet
+        httpStatus in 200..399 -> CheckStatus.ONLINE
+        // 4xx/5xx: der Dienst ist da, meint es aber nicht gut
+        else -> CheckStatus.REACHABLE
+    }
+}

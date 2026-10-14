@@ -101,6 +101,11 @@ private fun AppRoot(
     var details by remember { mutableStateOf<ProbeOutcome?>(null) }
     var libraryEntryAddress by remember { mutableStateOf<String?>(null) }
 
+    // --- Einstellungen auf den Tor-Lebenszyklus anwenden -----------------------
+    LaunchedEffect(settings.torKeepAlive) {
+        container.tor.setKeepAlive(settings.torKeepAlive)
+    }
+
     // --- App-Sperre -------------------------------------------------------------
     var unlocked by remember { mutableStateOf(!settings.appLockEnabled || !appLock.isAvailable()) }
     var lockRequested by remember { mutableStateOf(false) }

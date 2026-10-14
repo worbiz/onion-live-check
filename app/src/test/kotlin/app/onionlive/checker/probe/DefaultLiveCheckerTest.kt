@@ -1,8 +1,10 @@
 package app.onionlive.checker.probe
 
+import app.onionlive.checker.data.settings.AppSettings
 import app.onionlive.checker.domain.CheckStatus
 import app.onionlive.checker.tor.RecordingTorController
 import app.onionlive.checker.tor.TorConnectionState
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -19,7 +21,7 @@ class DefaultLiveCheckerTest {
         val tor = RecordingTorController(TorConnectionState.Idle)
         tor.setState(TorConnectionState.Idle)
 
-        val outcome = DefaultLiveChecker(tor).check(onion)
+        val outcome = DefaultLiveChecker(tor, flowOf(AppSettings())).check(onion)
 
         assertEquals("Tor muss genau einmal gestartet werden", 1, tor.ensureReadyCalls)
     }
@@ -29,7 +31,7 @@ class DefaultLiveCheckerTest {
         val tor = RecordingTorController(TorConnectionState.Idle)
         tor.setState(TorConnectionState.Idle)
 
-        val outcome = DefaultLiveChecker(tor).check(onion)
+        val outcome = DefaultLiveChecker(tor, flowOf(AppSettings())).check(onion)
 
         assertEquals(CheckStatus.TOR_UNAVAILABLE, outcome.status)
         assertEquals("IDLE", outcome.detail)
@@ -45,7 +47,7 @@ class DefaultLiveCheckerTest {
             ),
         )
 
-        val outcome = DefaultLiveChecker(tor).check(onion)
+        val outcome = DefaultLiveChecker(tor, flowOf(AppSettings())).check(onion)
 
         assertEquals(CheckStatus.TOR_UNAVAILABLE, outcome.status)
         assertEquals("NETWORK_UNREACHABLE", outcome.detail)
@@ -54,10 +56,6 @@ class DefaultLiveCheckerTest {
     @Test
     fun `Bereites Tor fuehrt zur eigentlichen Pruefung`() = runTest {
         val tor = RecordingTorController(TorConnectionState.Ready)
-        val checker = DefaultLiveChecker(
-            tor = tor,
-            engine = ProbeEngine(maxAttempts = 1),
-        )
 
         // Der Mock antwortet mit 0x01 -> OFFLINE (nicht vergebene Adresse)
         MockSocks5Server(replyCode = 0x01).use { server ->
@@ -66,9 +64,13 @@ class DefaultLiveCheckerTest {
                 override val socksPort = kotlinx.coroutines.flow.MutableStateFlow(server.port)
                 override suspend fun ensureReady() = true
                 override fun stop() = Unit
+                override fun setKeepAlive(enabled: Boolean) = Unit
             }
 
-            val outcome = DefaultLiveChecker(torWithPort, ProbeEngine(maxAttempts = 1)).check(onion)
+            val outcome = DefaultLiveChecker(
+                tor = torWithPort,
+                settings = flowOf(AppSettings(maxAttempts = 1)),
+            ).check(onion)
 
             assertEquals(CheckStatus.OFFLINE, outcome.status)
             assertEquals(onion, outcome.rawInput)

@@ -49,6 +49,11 @@ android {
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
+
+                // v2 genuegt fuer minSdk 26; v3 erlaubt spaeter einen
+                // Schluesselwechsel, ohne die App-Paketkennung zu aendern.
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }

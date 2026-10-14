@@ -34,6 +34,12 @@ interface TorController {
 
     /** Beendet Tor sofort. */
     fun stop()
+
+    /**
+     * Laesst Tor dauerhaft laufen (Einstellung). Standard ist aus: Tor
+     * laeuft nur waehrend einer Pruefung und wird danach beendet.
+     */
+    fun setKeepAlive(enabled: Boolean)
 }
 
 /**
@@ -51,6 +57,9 @@ class TorSession(
     override val socksPort: StateFlow<Int> = manager.socksPort
 
     private var idleJob: Job? = null
+
+    @Volatile
+    private var keepAlive: Boolean = false
 
     /** Schützt die Sitzung vor parallelen Starts aus mehreren Coroutines. */
     private val lock = Mutex()
@@ -71,6 +80,12 @@ class TorSession(
     }
 
     @Synchronized
+    override fun setKeepAlive(enabled: Boolean) {
+        keepAlive = enabled
+        if (enabled) idleJob?.cancel() else restartIdleTimer()
+    }
+
+    @Synchronized
     override fun stop() {
         idleJob?.cancel()
         idleJob = null
@@ -79,6 +94,10 @@ class TorSession(
 
     private fun restartIdleTimer() {
         idleJob?.cancel()
+        if (keepAlive) {
+            // Soll dauerhaft laufen: kein Beenden nach Idle-Zeit
+            return
+        }
         idleJob = scope.launch {
             delay(idleTimeoutMs)
             // Nur beenden, wenn weiterhin niemand etwas anfordert
@@ -105,6 +124,8 @@ class RecordingTorController(
         private set
     var stopCalls: Int = 0
         private set
+    var keepAliveCalls: Int = 0
+        private set
 
     fun setState(next: TorConnectionState) {
         _state.value = next
@@ -120,5 +141,9 @@ class RecordingTorController(
         stopCalls++
         _state.value = TorConnectionState.Idle
         _port.value = 0
+    }
+
+    override fun setKeepAlive(enabled: Boolean) {
+        keepAliveCalls++
     }
 }

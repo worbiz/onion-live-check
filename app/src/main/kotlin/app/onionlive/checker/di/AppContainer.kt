@@ -10,7 +10,6 @@ import app.onionlive.checker.data.library.LibraryRepository
 import app.onionlive.checker.data.settings.SettingsRepository
 import app.onionlive.checker.probe.DefaultLiveChecker
 import app.onionlive.checker.probe.LiveChecker
-import app.onionlive.checker.probe.ProbeEngine
 import app.onionlive.checker.tor.TorRuntimeManager
 import app.onionlive.checker.tor.TorSession
 import kotlinx.coroutines.CoroutineScope
@@ -49,10 +48,6 @@ class DefaultAppContainer(
 
     override val tor: TorSession = TorSession(torManager, scope)
 
-    override val checker: LiveChecker = DefaultLiveChecker(
-        tor = tor,
-        engine = ProbeEngine(),
-    )
 
     /**
      * Bibliothek: AES-256-GCM mit Schluessel aus dem Android Keystore.
@@ -68,6 +63,15 @@ class DefaultAppContainer(
     )
 
     override val settings: SettingsRepository = SettingsRepository(applicationContext)
+
+    /**
+     * Der Checker liest die Einstellungen bei jeder Pruefung neu - eine
+     * Aenderung wirkt dadurch sofort und nicht erst nach einem Neustart.
+     */
+    override val checker: LiveChecker = DefaultLiveChecker(
+        tor = tor,
+        settings = settings.settings,
+    )
 
     override val exporter: LibraryExporter = LibraryExporter()
 

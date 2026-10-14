@@ -1,8 +1,11 @@
 package app.onionlive.checker.probe
 
+import app.onionlive.checker.data.settings.AppSettings
 import app.onionlive.checker.domain.CheckStatus
 import app.onionlive.checker.tor.TorConnectionState
 import app.onionlive.checker.tor.TorController
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * Schnittstelle der Prueflogik fuer die Oberflaeche.
@@ -15,14 +18,16 @@ interface LiveChecker {
 }
 
 /**
- * Standardimplementierung: verbindet Tor-Sitzung und [ProbeEngine].
+ * Standardimplementierung: verbindet Tor-Sitzung, Nutzereinstellungen und
+ * [ProbeEngine].
  *
- * Ist Tor nicht bereit, wird **nicht** geprueft, sondern `TOR_UNAVAILABLE`
- * gemeldet - mit dem konkreten Fehlergrund fuer die Statusleiste.
+ * Die Einstellungen werden **pro Pruefung** gelesen, nicht einmal beim Start.
+ * Sonst wuerde eine Aenderung erst nach einem Neustart wirken - bei einer App,
+ * die ueber Tor arbeitet, waere das irrefuehrend.
  */
 class DefaultLiveChecker(
     private val tor: TorController,
-    private val engine: ProbeEngine = ProbeEngine(),
+    private val settings: Flow<AppSettings>,
 ) : LiveChecker {
 
     override suspend fun check(input: String): ProbeOutcome {
@@ -35,7 +40,9 @@ class DefaultLiveChecker(
             )
         }
 
-        return engine.check(
+        val config = ProbeConfig.from(settings.first())
+
+        return ProbeEngine(config).check(
             input = input,
             socksPort = tor.socksPort.value,
             torStateProvider = { tor.state.value },

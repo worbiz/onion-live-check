@@ -43,6 +43,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -54,6 +55,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.onionlive.checker.R
 import app.onionlive.checker.domain.OnionAddress
@@ -82,10 +85,13 @@ fun SearchScreen(
     onOpenLibrary: () -> Unit,
     onSave: (ProbeOutcome) -> Unit,
     onOpenSettings: () -> Unit,
+    /** Kopierte Adressen nach kurzer Zeit wieder aus der Zwischenablage entfernen. */
+    clipboardAutoClear: Boolean = true,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
 
     val nextThemeLabel = when (themeMode) {
         ThemeMode.SYSTEM -> R.string.theme_light
@@ -229,6 +235,14 @@ fun SearchScreen(
                         outcome = phase.outcome,
                         onCopy = { text ->
                             clipboard.setText(AnnotatedString(text))
+                            if (clipboardAutoClear) {
+                                // Onion-Adressen sind kein Geheimnis, aber sie
+                                // gehoeren niemandem ausser dem Nutzer.
+                                scope.launch {
+                                    delay(CLIPBOARD_CLEAR_DELAY_MS)
+                                    clipboard.setText(AnnotatedString(""))
+                                }
+                            }
                         },
                         onDetails = { onOpenDetails(phase.outcome) },
                         onDismiss = viewModel::onResultDismissed,
@@ -445,6 +459,9 @@ private fun NoticeCard(text: String, isWarning: Boolean) {
         )
     }
 }
+
+/** Wie lange eine kopierte Adresse in der Zwischenablage bleibt. */
+private const val CLIPBOARD_CLEAR_DELAY_MS = 60_000L
 
 /** SYSTEM -> LIGHT -> DARK -> SYSTEM */
 private fun ThemeMode.next(): ThemeMode = when (this) {

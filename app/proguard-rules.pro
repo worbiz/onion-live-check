@@ -14,6 +14,13 @@
 -keep class io.matthewnelson.kmp.tor.** { *; }
 -dontwarn io.matthewnelson.kmp.tor.**
 
+# kmp-process ermittelt die PID ueber java.lang.management. Diese Klassen gibt
+# es auf Android nicht - der Codezweig wird dort nie ausgefuehrt, der Verweis
+# existiert aber in der gemeinsamen Implementierung. Ohne diese Regel bricht
+# der Release-Build ab, obwohl zur Laufzeit nichts fehlt.
+-dontwarn java.lang.management.**
+-dontwarn io.matthewnelson.kmp.process.**
+
 # Enum-Values werden in Compose/SavedState referenziert
 -keepclassmembers enum * {
     public static **[] values();

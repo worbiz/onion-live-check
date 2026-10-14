@@ -80,8 +80,29 @@ keyPassword=...
 
 Release-Artefakte werden über GitHub Releases mit CI-Workflow bereitgestellt
 (siehe `.github/workflows/`), Secrets ausschließlich als GitHub Secrets.
+Ausführliche Anleitung: [`docs/RELEASING.md`](docs/RELEASING.md).
+
+Aktueller Stand: 167 Tests grün, Release-APK 10 MB (arm64), signiert mit
+v2/v3-Signaturschema.
 
 ---
+
+## Entwicklungsstand
+
+| Meilenstein | Inhalt | Stand |
+|---|---|---|
+| M0 | Projektgerüst, Compose-Shell, Datenschutz-Härtung | fertig |
+| M1 | Tor eingebettet, Gate bestanden | fertig |
+| M2 | Adressprüfung, SOCKS5, HTTP-Probe, Fehlertaxonomie | fertig |
+| M3 | Oberfläche, Tor-Statusleiste | fertig |
+| M4 | Verschlüsselte Bibliothek, Verlauf, Bulk-Recheck | fertig |
+| M5 | Einstellungen, App-Lock, verschlüsselter Export | fertig |
+| M6 | Einstellungen verdrahtet, Release, Signierung, CI | fertig |
+| — | **Gerätetest** | **offen** |
+| — | Orbot-Fallback für Netze ohne Bridge | offen |
+
+Dokumentation je Meilenstein in [`docs/`](docs/), jeweils mit den Befunden aus
+den Tests und den bewussten Abweichungen von der ursprünglichen Planung.
 
 ## Lizenz
 

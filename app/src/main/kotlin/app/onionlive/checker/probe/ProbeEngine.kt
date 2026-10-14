@@ -44,13 +44,21 @@ data class ProbeOutcome(
  * 5. Bei mehrdeutigem Ergebnis: erneut versuchen und ggf. `UNSTABLE` melden
  */
 class ProbeEngine(
-    /** Maximale Anzahl von SOCKS-Versuchen je Pruefung. */
-    private val maxAttempts: Int = 3,
-    /** Wartezeit zwischen zwei Versuchen. */
-    private val retryDelayMs: Long = 1_000,
-    private val socks: Socks5Client = Socks5Client(),
-    private val http: HttpProbe = HttpProbe(),
+    /** Verhalten laut Nutzereinstellung. */
+    private val config: ProbeConfig = ProbeConfig(),
 ) {
+
+    private val maxAttempts: Int get() = config.maxAttempts
+    private val retryDelayMs: Long get() = config.retryDelayMs
+    private val socks: Socks5Client by lazy {
+        Socks5Client(
+            connectTimeoutMs = config.connectTimeoutMs,
+            readTimeoutMs = config.readTimeoutMs,
+        )
+    }
+    private val http: HttpProbe by lazy {
+        HttpProbe(readTimeoutMs = config.readTimeoutMs.toInt())
+    }
 
     /**
      * @param socksPort Port des lokalen Tor-SOCKS-Servers

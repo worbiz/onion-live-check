@@ -23,7 +23,7 @@ class ProbeEngineTest {
     @Test
     fun `Ungueltige Adresse wird abgewiesen, ohne den Proxy zu beruehren`() = runBlocking {
         MockSocks5Server().use { server ->
-            val outcome = ProbeEngine(maxAttempts = 1).check("example.com", server.port, ready)
+            val outcome = ProbeEngine(ProbeConfig(maxAttempts = 1, retryDelayMs = 10)).check("example.com", server.port, ready)
 
             assertEquals(CheckStatus.INVALID, outcome.status)
             assertEquals("KEIN_ONION", outcome.detail)
@@ -39,7 +39,7 @@ class ProbeEngineTest {
     fun `Tippfehler wird lokal erkannt`() = runBlocking {
         MockSocks5Server().use { server ->
             val kaputt = "6osly42owiatf4gujbovjg32qyarmudehhb6fxnoele3kzetvsfj7hyd.onion"
-            val outcome = ProbeEngine(maxAttempts = 1).check(kaputt, server.port, ready)
+            val outcome = ProbeEngine(ProbeConfig(maxAttempts = 1, retryDelayMs = 10)).check(kaputt, server.port, ready)
 
             assertEquals(CheckStatus.INVALID, outcome.status)
             assertEquals("PRUEFSUMME_FALSCH", outcome.detail)
@@ -50,7 +50,7 @@ class ProbeEngineTest {
     @Test
     fun `Nicht geboostrapptes Tor schlaegt vor dem Verbindungsversuch durch`() = runBlocking {
         MockSocks5Server().use { server ->
-            val outcome = ProbeEngine(maxAttempts = 1).check(
+            val outcome = ProbeEngine(ProbeConfig(maxAttempts = 1, retryDelayMs = 10)).check(
                 onion,
                 server.port,
                 { TorConnectionState.Bootstrapping(30) },
@@ -64,7 +64,7 @@ class ProbeEngineTest {
     @Test
     fun `HTTP 200 fuehrt zu ONLINE mit Metadaten`() = runBlocking {
         MockSocks5Server().use { server ->
-            val outcome = ProbeEngine(maxAttempts = 1).check(onion, server.port, ready)
+            val outcome = ProbeEngine(ProbeConfig(maxAttempts = 1, retryDelayMs = 10)).check(onion, server.port, ready)
 
             // Der Mock antwortet auf Port 80-Style; die Engine fragt 443 ab.
             // Der Mock kann kein TLS -> SOCKS steht, HTTP schlaegt fehl -> REACHABLE.
@@ -81,7 +81,7 @@ class ProbeEngineTest {
         MockSocks5Server(replyCode = 0x00).use { server ->
             server.httpResponse = ""
 
-            val outcome = ProbeEngine(maxAttempts = 1).check(onion, server.port, ready)
+            val outcome = ProbeEngine(ProbeConfig(maxAttempts = 1, retryDelayMs = 10)).check(onion, server.port, ready)
 
             // Der SOCKS-Connect gelingt; danach endet die Verbindung ohne HTTP
             assertTrue(
@@ -95,7 +95,7 @@ class ProbeEngineTest {
     fun `Nicht vergebener Dienst ergibt OFFLINE`() = runBlocking {
         // Messung aus M1: nicht vergebene Adresse -> SOCKS 0x01
         MockSocks5Server(replyCode = 0x01).use { server ->
-            val engine = ProbeEngine(maxAttempts = 2, retryDelayMs = 10)
+            val engine = ProbeEngine(ProbeConfig(maxAttempts = 2, retryDelayMs = 10))
             val outcome = engine.check(onion, server.port, ready)
 
             assertEquals(CheckStatus.OFFLINE, outcome.status)
@@ -107,7 +107,7 @@ class ProbeEngineTest {
     @Test
     fun `Host unreachable ergibt OFFLINE`() = runBlocking {
         MockSocks5Server(replyCode = 0x04).use { server ->
-            val outcome = ProbeEngine(maxAttempts = 1).check(onion, server.port, ready)
+            val outcome = ProbeEngine(ProbeConfig(maxAttempts = 1, retryDelayMs = 10)).check(onion, server.port, ready)
             assertEquals(CheckStatus.OFFLINE, outcome.status)
         }
     }
@@ -115,7 +115,7 @@ class ProbeEngineTest {
     @Test
     fun `Jeder Versuch nutzt eigene Credentials fuer Circuit-Isolation`() = runBlocking {
         MockSocks5Server(replyCode = 0x01, requireAuth = true).use { server ->
-            ProbeEngine(maxAttempts = 3, retryDelayMs = 10).check(onion, server.port, ready)
+            ProbeEngine(ProbeConfig(maxAttempts = 3, retryDelayMs = 10)).check(onion, server.port, ready)
 
             val usernames = server.requests.mapNotNull { it.username }
             assertEquals(3, usernames.size)
@@ -126,7 +126,7 @@ class ProbeEngineTest {
     @Test
     fun `Der Hostname geht unveraendert an den Proxy`() = runBlocking {
         MockSocks5Server(replyCode = 0x01).use { server ->
-            ProbeEngine(maxAttempts = 1).check(onion, server.port, ready)
+            ProbeEngine(ProbeConfig(maxAttempts = 1, retryDelayMs = 10)).check(onion, server.port, ready)
             server.requests.forEach { request ->
                 assertEquals(onion, request.host)
                 assertEquals(443, request.port)
@@ -137,7 +137,7 @@ class ProbeEngineTest {
     @Test
     fun `Ergebnis enthaelt Fingerabdruck und Roh-Eingabe`() = runBlocking {
         MockSocks5Server(replyCode = 0x01).use { server ->
-            val outcome = ProbeEngine(maxAttempts = 1)
+            val outcome = ProbeEngine(ProbeConfig(maxAttempts = 1, retryDelayMs = 10))
                 .check("https://www.$onion/login", server.port, ready)
 
             assertNotNull(outcome.address)
@@ -149,7 +149,7 @@ class ProbeEngineTest {
     @Test
     fun `Erreichbare Dienste liefern kein Fehler-Flag`() = runBlocking {
         MockSocks5Server(replyCode = 0x04).use { server ->
-            val outcome = ProbeEngine(maxAttempts = 1).check(onion, server.port, ready)
+            val outcome = ProbeEngine(ProbeConfig(maxAttempts = 1, retryDelayMs = 10)).check(onion, server.port, ready)
             assertFalse("OFFLINE ist ein Fehlerstatus", outcome.status.isError == false)
         }
     }

@@ -55,9 +55,25 @@ Nutzer tippt Adresse
 
 ## Fehlertaxonomie
 
-Jede Prüfung liefert genau einen `CheckStatus` plus strukturierte Fehlerursachen, damit die UI nie
+Jede Prüfung liefert genau einen `CheckStatus` plus strukturbare Fehlerursachen, damit die UI nie
 zwischen „nicht erreichbar" und „unbekannt" raten muss. Die Zuordnung ist in
 `probe/ErrorTaxonomy.kt` zentral und vollständig durch Unit-Tests abgedeckt.
+
+**Wichtig (aus M1 gemessen):** Eine nicht vergebene Onion-Adresse liefert über SOCKS
+`rep=0x01 (general failure)`, **nicht** `0x04 (host unreachable)`. Die Zuordnung
+muss daher zwingend den Tor-Zustand mit auswerten:
+
+| Situation | Tor bereit? | SOCKS-Reply | Status |
+|---|---|---|---|
+| Tor nicht geboostrappt | nein | 0x01 (sofort) | `TOR_UNAVAILABLE` |
+| Onion-Adresse nicht vergeben | ja | 0x01 | `OFFLINE` |
+| Dienst nicht erreichbar | ja | 0x04 | `OFFLINE` |
+| Verbindung erfolgreich | ja | 0x00 | `ONLINE` / `REACHABLE` |
+
+Zweiter Stolperstein: `TorState.Daemon.isOn` ist während `Starting` ebenfalls
+`false` – nur `isOff && !isStarting` bedeutet „Daemon beendet".
+
+Siehe [`M1-RESULT.md`](M1-RESULT.md).
 
 ## Datenhaltung
 

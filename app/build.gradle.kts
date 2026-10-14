@@ -137,5 +137,16 @@ dependencies {
     implementation(libs.compose.material.icons.extended)
     debugImplementation(libs.compose.ui.tooling)
 
+    // Tor 0.4.9.5, eingebettet als Kindprozess (exec-Variante, GPL-Build).
+    // Die Android-Binaries werden nach nativeLibraryDir entpackt (useLegacyPackaging oben).
+    implementation(libs.kmp.tor.runtime)
+    implementation(libs.kmp.tor.resource.exec)
+    // androidx.startup: kmp-tor registriert darueber seinen Resource-Initializer,
+    // der die Pfade der entpackten Tor-Binaries aufloest.
+    implementation(libs.androidx.startup)
+
+    // JVM-Unit-Tests erhalten die Desktop-Tor-Builds fuer echte Integrationstests.
+    testImplementation(libs.kmp.tor.resource.unit.test)
+
     testImplementation(libs.junit)
 }

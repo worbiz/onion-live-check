@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!--
+      Ein Teil der Strings wird erst in den folgenden Meilensteinen verwendet
+      (Tor-Statuszustaende, Einstellungen, Bibliothek). Unbenutzte Strings sind
+      daher erwartet und kein Fehler.
+    -->
+
+    <string name="app_name">Onion Live Check</string>
+
+    <!-- Startseite -->
+    <string name="search_headline">Hidden Service prüfen</string>
+    <string name="search_hint">protonmail…onion</string>
+    <string name="action_live_check">Live Check</string>
+    <string name="action_clear">Eingabe leeren</string>
+
+    <!-- Tor-Statusleiste (ab M1 aktiv) -->
+    <string name="tor_status_idle">Tor nicht gestartet</string>
+    <string name="tor_status_booting" tools:ignore="UnusedResources">Tor verbindet…</string>
+    <string name="tor_status_ready" tools:ignore="UnusedResources">Tor bereit</string>
+    <string name="tor_status_error" tools:ignore="UnusedResources">Tor nicht verfügbar</string>
+    <string name="tor_start" tools:ignore="UnusedResources">Tor starten</string>
+
+    <!-- Platzhalter bis M2 -->
+    <string name="placeholder_milestone">Prüflogik folgt in Meilenstein 2</string>
+
+    <!-- Einstellungen (ab M5) -->
+    <string name="settings_title" tools:ignore="UnusedResources">Einstellungen</string>
+    <string name="theme_system" tools:ignore="UnusedResources">System</string>
+    <string name="theme_light" tools:ignore="UnusedResources">Hell</string>
+    <string name="theme_dark" tools:ignore="UnusedResources">Dunkel</string>
+</resources>

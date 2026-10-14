@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Kein Klartextverkehr, keine benutzerdefinierten Trust-Anchors, keine systemweiten
+  Ausnahmen. Die App spricht HTTP selbst ueber den Tor-SOCKS-Socket und benoetigt daher
+  keine Netzwerk-Security-Ausnahmen: ein versehentlicher Direktzugriff ist strukturell
+  ausgeschlossen.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

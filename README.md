@@ -55,13 +55,17 @@ Beide würden Angriffsfläche bzw. Akkuverbrauch und stille Datenflüsse eröffn
 
 ## Bauen
 
-Voraussetzungen: JDK 17, Android SDK (Platform 36, Build-Tools 35+).
+Voraussetzungen: JDK 17, Android SDK (Platform 36, Build-Tools 36+).
+Details inkl. Setup ohne Android Studio: [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
 ```bash
+export JAVA_HOME="$HOME/tools/jdk17"
 export ANDROID_HOME="$HOME/Android/Sdk"
-./gradlew assembleDebug        # Debug-APK
-./gradlew test                 # JVM-Unit-Tests (inkl. Mock-SOCKS5-Server)
-./gradlew bundleRelease        # signiertes Release-Bundle (erfordert keystore.properties)
+
+./gradlew assembleDebug        # Debug-APK (arm64-v8a, armeabi-v7a, universal)
+./gradlew testDebugUnitTest    # JVM-Unit-Tests
+./gradlew lint                 # Android Lint
+./gradlew bundleRelease        # signiertes Release (erfordert keystore.properties)
 ```
 
 **Signierung:** Der Keystore wird lokal erzeugt und **niemals** eingecheckt

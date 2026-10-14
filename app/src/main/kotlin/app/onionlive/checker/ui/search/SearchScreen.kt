@@ -22,7 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -76,6 +78,8 @@ fun SearchScreen(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     onOpenDetails: (ProbeOutcome) -> Unit,
+    onOpenLibrary: () -> Unit,
+    onSave: (ProbeOutcome) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
@@ -92,6 +96,15 @@ fun SearchScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
+                    IconButton(
+                        onClick = onOpenLibrary,
+                        modifier = Modifier.semanticsLabel(stringResource(R.string.library_title)),
+                    ) {
+                        Icon(
+                            Icons.Filled.LibraryBooks,
+                            contentDescription = stringResource(R.string.library_title),
+                        )
+                    }
                     IconButton(
                         onClick = { onThemeModeChange(themeMode.next()) },
                         modifier = Modifier.semanticsLabel(stringResource(nextThemeLabel)),
@@ -208,6 +221,7 @@ fun SearchScreen(
                         },
                         onDetails = { onOpenDetails(phase.outcome) },
                         onDismiss = viewModel::onResultDismissed,
+                        onSave = onSave,
                     )
                 }
 
@@ -292,6 +306,7 @@ private fun ResultCard(
     onCopy: (String) -> Unit,
     onDetails: () -> Unit,
     onDismiss: () -> Unit,
+    onSave: (ProbeOutcome) -> Unit,
 ) {
     val (_, labelRes) = statusVisuals(outcome.status)
 
@@ -369,7 +384,21 @@ private fun ResultCard(
                 )
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Speichern nur, wenn es ueberhaupt etwas zu speichern gibt
+                if (outcome.address != null && !outcome.status.isError) {
+                    TextButton(onClick = {
+                        onSave(outcome)
+                        onDismiss()
+                    }) {
+                        Icon(Icons.Filled.Save, contentDescription = null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.library_save))
+                    }
+                }
                 TextButton(onClick = onDetails) {
                     Text(stringResource(R.string.action_details))
                 }

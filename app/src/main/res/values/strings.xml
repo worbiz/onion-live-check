@@ -80,9 +80,46 @@
     <string name="section_tls">TLS</string>
     <string name="section_notes">Hinweise</string>
 
+    <!-- Bibliothek -->
+    <string name="library_title">Bibliothek</string>
+    <string name="library_filter_hint">In der Bibliothek suchen</string>
+    <string name="library_empty">Noch keine Dienste gespeichert</string>
+    <string name="library_empty_filtered">Kein Treffer</string>
+    <string name="library_empty_hint">Nach einem Live Check kannst du den Dienst über „Speichern" in die Bibliothek aufnehmen.</string>
+    <string name="library_never_checked">Noch nicht geprüft</string>
+    <string name="library_last_checked">Zuletzt geprüft: %1$s</string>
+    <string name="library_save">Speichern</string>
+    <string name="library_delete_title">Eintrag löschen?</string>
+    <string name="library_delete_text">Der Eintrag wird dauerhaft aus der Bibliothek entfernt.</string>
+    <string name="library_clear_title">Bibliothek löschen?</string>
+    <string name="library_clear_text">Alle Einträge und der gesamte Verlauf werden unwiderruflich gelöscht.</string>
+    <string name="library_unreadable_title">Bibliothek nicht lesbar</string>
+    <string name="library_wrong_key">Der Schlüssel passt nicht. Das passiert, wenn die Bildschirmsperre zurückgesetzt wurde. Deine Daten sind nicht verloren – aber mit diesem Schlüssel nicht mehr zu öffnen.</string>
+    <string name="library_damaged">Die Datei ist beschädigt oder wurde verändert.</string>
+    <string name="library_truncated">Die Datei ist unvollständig.</string>
+    <string name="library_detail_title">Gespeicherter Dienst</string>
+    <string name="library_history">Verlauf</string>
+    <string name="action_recheck">Erneut prüfen</string>
+    <string name="library_history_empty">Noch keine Einträge</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_delete_all">Alles löschen</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_retry">Erneut versuchen</string>
+    <string name="action_recheck_all">Alle erneut prüfen</string>
+
     <!-- Einstellungen (ab M5) -->
     <string name="settings_title" tools:ignore="UnusedResources">Einstellungen</string>
     <string name="theme_system">Hell</string>
     <string name="theme_light">Dunkel</string>
     <string name="theme_dark">Systemeinstellung</string>
+
+    <!-- Pluralformen -->
+    <plurals name="library_recheck_progress">
+        <item quantity="one">%1$d von %2$d geprüft</item>
+        <item quantity="other">%1$d von %2$d geprüft</item>
+    </plurals>
+    <plurals name="library_attempts">
+        <item quantity="one">%1$d Versuch</item>
+        <item quantity="other">%1$d Versuche</item>
+    </plurals>
 </resources>

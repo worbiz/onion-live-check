@@ -1,6 +1,10 @@
 package app.onionlive.checker.di
 
 import android.content.Context
+import app.onionlive.checker.data.crypto.AesGcm
+import app.onionlive.checker.data.crypto.KeystoreSecretKeyProvider
+import app.onionlive.checker.data.library.EncryptedLibraryStore
+import app.onionlive.checker.data.library.LibraryRepository
 import app.onionlive.checker.probe.DefaultLiveChecker
 import app.onionlive.checker.probe.LiveChecker
 import app.onionlive.checker.probe.ProbeEngine
@@ -21,6 +25,7 @@ import kotlinx.coroutines.cancel
 interface AppContainer {
     val checker: LiveChecker
     val tor: TorSession
+    val library: LibraryRepository
 
     fun shutdown()
 }
@@ -39,6 +44,19 @@ class DefaultAppContainer(
     override val checker: LiveChecker = DefaultLiveChecker(
         tor = tor,
         engine = ProbeEngine(),
+    )
+
+    /**
+     * Bibliothek: AES-256-GCM mit Schluessel aus dem Android Keystore.
+     * Die Datei liegt im app-privaten Verzeichnis (`filesDir`), das von der
+     * Cloud-Sicherung ausgenommen ist.
+     */
+    override val library: LibraryRepository = LibraryRepository(
+        store = EncryptedLibraryStore(
+            file = java.io.File(applicationContext.filesDir, EncryptedLibraryStore.FILE_NAME),
+            crypto = AesGcm(KeystoreSecretKeyProvider()),
+        ),
+        scope = scope,
     )
 
     override fun shutdown() {

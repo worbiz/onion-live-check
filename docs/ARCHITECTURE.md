@@ -89,12 +89,29 @@ Siehe [`M1-RESULT.md`](M1-RESULT.md).
 
 ## Datenhaltung
 
-- Room-Datenbank im app-privaten Speicher, **ohne** unverschlüsselte Onion-Adressen:
-  Adressen und Ergebnisse werden als AES-256-GCM-Blobs abgelegt, Schlüssel im Android Keystore
-  (nicht exportierbar, hardwaregebunden, sofern verfügbar).
-- Kein SQLCipher: der Kryptographiebedarf ist klein und lässt sich mit Keystore-AES-GCM
-  abdecken, ohne zusätzliche Native-Abhängigkeit.
-- DataStore nur für UI-Optionen (Theme, Zeitlimits, Retries), die ohnehin nicht sensibel sind.
+Die Bibliothek liegt als **eine vollständig verschlüsselte Datei** im app-privaten
+Speicher – nicht als SQLite-Datenbank.
+
+```
+"OLCLIB" │ Version │ Nonce (12 B) │ AES-256-GCM(Ciphertext + Tag)
+└────────────── als AAD authentifiziert ──────────────┘
+```
+
+Begründung: Bei Room müssten die sensiblen Felder einzeln verschlüsselt werden;
+Datenbank, WAL und Journal blieben ansonsten unverschlüsselt und würden
+Metadaten preisgeben. Bei einer GCM-Datei ist alles verschlüsselt.
+
+- **Schlüssel**: Android Keystore, nicht exportierbar, hardwaregebunden,
+  ab API 28 nur bei entsperrtem Gerät verwendbar.
+- **Atomar**: Schreiben in `*.tmp`, dann `rename()`.
+- **Kein stiller Datenverlust**: Ein Lesefehler (z. B. nach Zurücksetzen der
+  Bildschirmsperre, das den Keystore-Schlüssel invalidiert) löscht nichts. Der
+  Nutzer entscheidet.
+- **Kein SQLCipher**, keine Native-Abhängigkeit.
+- **Kein KSP/Room**: Die verfügbaren KSP-Versionen decken Kotlin 2.3.21 nicht ab.
+  Details in [`M4-RESULT.md`](M4-RESULT.md).
+
+DataStore ist für die UI-Optionen (Theme, Zeitlimits) vorgesehen – die sind nicht sensibel.
 
 ## Tests
 

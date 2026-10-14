@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Nur der Export-Ordner im Cache wird freigegeben. Die Bibliothek selbst
+  (filesDir) ist bewusst NICHT enthalten - sie soll das Geraet nicht verlassen.
+-->
+<paths>
+    <cache-path name="exports" path="exports/" />
+</paths>

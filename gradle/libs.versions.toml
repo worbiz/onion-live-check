@@ -12,6 +12,7 @@ navigation = "2.9.0"        # 2.10.x erfordert compileSdk 37 / AGP 9.1+
 datastore = "1.2.1"
 biometric = "1.1.0"
 androidxStartup = "1.2.0"
+fragment = "1.8.9"
 room = "2.8.5"
 hilt = "2.60.1"
 hiltNavigationCompose = "1.3.0"
@@ -30,6 +31,7 @@ androidx-activity-compose = { group = "androidx.activity", name = "activity-comp
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
+androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
 androidx-startup = { group = "androidx.startup", name = "startup-runtime", version.ref = "androidxStartup" }
 
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }

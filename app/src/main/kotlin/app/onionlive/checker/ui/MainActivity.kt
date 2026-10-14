@@ -1,41 +1,67 @@
 package app.onionlive.checker.ui
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.onionlive.checker.OnionLiveCheckApp
+import app.onionlive.checker.R
+import app.onionlive.checker.data.export.LibraryExporter
 import app.onionlive.checker.probe.ProbeOutcome
 import app.onionlive.checker.ui.library.LibraryDetailScreen
 import app.onionlive.checker.ui.library.LibraryScreen
 import app.onionlive.checker.ui.library.LibraryViewModel
+import app.onionlive.checker.ui.lock.AppLock
+import app.onionlive.checker.ui.lock.LockResult
+import app.onionlive.checker.ui.privacy.PrivacyScreen
 import app.onionlive.checker.ui.result.ResultScreen
 import app.onionlive.checker.ui.search.SearchScreen
 import app.onionlive.checker.ui.search.SearchViewModel
+import app.onionlive.checker.ui.settings.SettingsScreen
 import app.onionlive.checker.ui.theme.OnionLiveCheckTheme
 import app.onionlive.checker.ui.theme.ThemeMode
+import kotlinx.coroutines.launch
+import java.io.File
+
+private enum class Destination { SEARCH, LIBRARY, LIBRARY_DETAIL, DETAILS, SETTINGS, PRIVACY }
 
 /**
  * Wurzel der Oberflaeche.
  *
- * Es gibt bewusst **keine** Navigationsbibliothek: drei Zustaende (Suche,
- * Bibliothek, Details) rechtfertigen keine zusaetzliche Abhaengigkeit, und der
- * Zustandswechsel ist damit nachvollziehbar.
+ * Es gibt bewusst **keine** Navigationsbibliothek: eine kleine Anzahl klarer
+ * Zustaende ist nachvollziehbarer als ein Framework darueber.
  */
-private enum class Destination { SEARCH, LIBRARY, LIBRARY_DETAIL, DETAILS }
-
 @ExperimentalMaterial3Api
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,90 +73,212 @@ class MainActivity : ComponentActivity() {
             WindowManager.LayoutParams.FLAG_SECURE,
         )
 
-        enableEdgeToEdge()
-
         val container = (application as OnionLiveCheckApp).container
+        val appLock = AppLock(this)
 
         setContent {
-            // M0-Ansatz, Persistenz via DataStore folgt in M5.
-            var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
-            var destination by remember { mutableStateOf(Destination.SEARCH) }
-            var details by remember { mutableStateOf<ProbeOutcome?>(null) }
-            var libraryEntry by remember {
-                mutableStateOf<app.onionlive.checker.data.library.LibraryEntry?>(null)
+            AppRoot(
+                container = container,
+                appLock = appLock,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppRoot(
+    container: app.onionlive.checker.di.AppContainer,
+    appLock: AppLock,
+) {
+    val settings by container.settings.settings
+        .collectAsStateWithLifecycle(initialValue = app.onionlive.checker.data.settings.AppSettings())
+    val torState by container.tor.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    var destination by remember { mutableStateOf(Destination.SEARCH) }
+    var details by remember { mutableStateOf<ProbeOutcome?>(null) }
+    var libraryEntryAddress by remember { mutableStateOf<String?>(null) }
+
+    // --- App-Sperre -------------------------------------------------------------
+    var unlocked by remember { mutableStateOf(!settings.appLockEnabled || !appLock.isAvailable()) }
+    var lockRequested by remember { mutableStateOf(false) }
+
+    // Ressourcen einmalig ueber die Composition lesen - LocalContext.current
+    // ist nur zum Erzeugen des Locks zulaessig, nicht fuer jeden Zugriff.
+    val lockTitle = stringResource(R.string.lock_title)
+    val lockSubtitle = stringResource(R.string.lock_subtitle)
+    val exportChooserTitle = stringResource(R.string.settings_export)
+
+    LaunchedEffect(settings.appLockEnabled) {
+        if (settings.appLockEnabled && appLock.isAvailable() && !unlocked && !lockRequested) {
+            lockRequested = true
+            appLock.request(title = lockTitle, subtitle = lockSubtitle) { ergebnis ->
+                unlocked = ergebnis == LockResult.Unlocked || ergebnis == LockResult.NotAvailable
+                lockRequested = false
             }
+        }
+    }
 
-            val torState by container.tor.state.collectAsStateWithLifecycle()
+    // --- Export/Import ----------------------------------------------------------
+    var importUri by remember { mutableStateOf<Uri?>(null) }
 
-            OnionLiveCheckTheme(themeMode = themeMode) {
-                val searchViewModel: SearchViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { SearchViewModel(container.tor, container.checker) }
-                    },
-                )
-                val libraryViewModel: LibraryViewModel = viewModel(
-                    factory = viewModelFactory {
-                        initializer { LibraryViewModel(container.library, container.checker) }
-                    },
-                )
+    val dateiWaehlen = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri -> importUri = uri }
 
-                when (destination) {
-                    Destination.SEARCH -> SearchScreen(
-                        viewModel = searchViewModel,
-                        themeMode = themeMode,
-                        onThemeModeChange = { themeMode = it },
-                        onOpenDetails = {
-                            details = it
-                            destination = Destination.DETAILS
-                        },
-                        onOpenLibrary = { destination = Destination.LIBRARY },
-                        onSave = { outcome ->
-                            libraryViewModel.save(outcome)
-                        },
-                    )
+    if (!unlocked) {
+        LockedView(
+            title = lockTitle,
+            onUnlock = {
+                lockRequested = true
+                appLock.request(title = lockTitle, subtitle = lockSubtitle) { ergebnis ->
+                    unlocked = ergebnis == LockResult.Unlocked || ergebnis == LockResult.NotAvailable
+                    lockRequested = false
+                }
+            },
+        )
+        return
+    }
 
-                    Destination.LIBRARY -> LibraryScreen(
-                        viewModel = libraryViewModel,
-                        torState = torState,
-                        onBack = { destination = Destination.SEARCH },
-                        onOpenDetail = { eintrag ->
-                            libraryEntry = eintrag
-                            destination = Destination.LIBRARY_DETAIL
-                        },
-                    )
+    OnionLiveCheckTheme(themeMode = settings.themeMode) {
+        val searchViewModel: SearchViewModel = viewModel(
+            factory = viewModelFactory {
+                initializer { SearchViewModel(container.tor, container.checker) }
+            },
+        )
+        val libraryViewModel: LibraryViewModel = viewModel(
+            factory = viewModelFactory {
+                initializer { LibraryViewModel(container.library, container.checker) }
+            },
+        )
+        val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
 
-                    Destination.LIBRARY_DETAIL -> {
-                        val eintrag = libraryEntry
-                        val aktueller = libraryViewModel.uiState.collectAsStateWithLifecycle().value
-                            .visibleEntries
-                            .firstOrNull { it.address == eintrag?.address }
+        when (destination) {
+            Destination.SEARCH -> SearchScreen(
+                viewModel = searchViewModel,
+                themeMode = settings.themeMode,
+                onThemeModeChange = { scope.launch { container.settings.setThemeMode(it) } },
+                onOpenDetails = {
+                    details = it
+                    destination = Destination.DETAILS
+                },
+                onOpenLibrary = { destination = Destination.LIBRARY },
+                onSave = libraryViewModel::save,
+                onOpenSettings = { destination = Destination.SETTINGS },
+            )
 
-                        if (eintrag == null || aktueller == null) {
-                            // Eintrag wurde geloescht: zurueck zur Bibliothek
+            Destination.LIBRARY -> LibraryScreen(
+                viewModel = libraryViewModel,
+                torState = torState,
+                onBack = { destination = Destination.SEARCH },
+                onOpenDetail = { eintrag ->
+                    libraryEntryAddress = eintrag.address
+                    destination = Destination.LIBRARY_DETAIL
+                },
+                onOpenSettings = { destination = Destination.SETTINGS },
+            )
+
+            Destination.LIBRARY_DETAIL -> {
+                val eintrag = libraryState.visibleEntries
+                    .firstOrNull { it.address == libraryEntryAddress }
+
+                if (eintrag == null) {
+                    destination = Destination.LIBRARY
+                } else {
+                    LibraryDetailScreen(
+                        entry = eintrag,
+                        isChecking = libraryState.recheckProgress?.isRunning == true,
+                        onBack = { destination = Destination.LIBRARY },
+                        onRecheck = { libraryViewModel.recheckOne(eintrag.address) },
+                        onDelete = {
+                            libraryViewModel.remove(eintrag.address)
                             destination = Destination.LIBRARY
-                        } else {
-                            LibraryDetailScreen(
-                                entry = aktueller,
-                                isChecking = libraryViewModel.uiState.collectAsStateWithLifecycle()
-                                    .value.recheckProgress?.isRunning == true,
-                                onBack = { destination = Destination.LIBRARY },
-                                onRecheck = {
-                                    libraryViewModel.recheckOne(aktueller.address)
-                                },
-                                onDelete = {
-                                    libraryViewModel.remove(aktueller.address)
-                                    destination = Destination.LIBRARY
-                                },
-                            )
-                        }
-                    }
-
-                    Destination.DETAILS -> ResultScreen(
-                        outcome = details ?: return@OnionLiveCheckTheme,
-                        onBack = { destination = Destination.SEARCH },
+                        },
                     )
                 }
             }
+
+            Destination.DETAILS -> ResultScreen(
+                outcome = details ?: run { destination = Destination.SEARCH; return@OnionLiveCheckTheme },
+                onBack = { destination = Destination.SEARCH },
+            )
+
+            Destination.SETTINGS -> SettingsScreen(
+                settings = settings,
+                settingsRepository = container.settings,
+                libraryRepository = container.library,
+                lockAvailable = appLock.isAvailable(),
+                onBack = { destination = Destination.SEARCH },
+                onOpenPrivacy = { destination = Destination.PRIVACY },
+                onExport = { passphrase ->
+                    val ziel = exportFile(context.cacheDir)
+                    when (val ergebnis = container.exporter.export(ziel, container.library.snapshot(), passphrase)) {
+                        is LibraryExporter.ExportResult.Success -> shareFile(context, ergebnis.file, exportChooserTitle)
+                        is LibraryExporter.ExportResult.Failed -> Unit
+                    }
+                },
+                onImportFile = { dateiWaehlen.launch(arrayOf("*/*")) },
+                onImport = { passphrase ->
+                    val uri = importUri ?: return@SettingsScreen
+                    val quelle = File(context.cacheDir, "import.olcexp")
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            quelle.outputStream().use { input.copyTo(it) }
+                        }
+                    }.onSuccess {
+                        when (val ergebnis = container.exporter.import(quelle, passphrase)) {
+                            is LibraryExporter.ImportResult.Success ->
+                                scope.launch { container.replaceLibrary(ergebnis.document) }
+
+                            is LibraryExporter.ImportResult.Failed -> Unit
+                        }
+                    }
+                    importUri = null
+                },
+                onClearLibrary = { container.library.clear() },
+            )
+
+            Destination.PRIVACY -> PrivacyScreen(onBack = { destination = Destination.SETTINGS })
         }
+    }
+}
+
+@Composable
+private fun LockedView(title: String, onUnlock: () -> Unit) {
+    OnionLiveCheckTheme {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = onUnlock) { Text(stringResource(R.string.lock_title)) }
+            }
+        }
+    }
+}
+
+/** Erzeugt einen sprechenden Dateinamen fuer den Export. */
+private fun exportFile(cacheDir: File): File {
+    val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US)
+        .format(java.util.Date())
+    val dir = File(cacheDir, "exports").apply { mkdirs() }
+    return File(dir, "onion-live-check-$stamp.olcexp")
+}
+
+/** Teilt die Exportdatei ueber den System-Dialog. */
+private fun shareFile(context: android.content.Context, file: File, chooserTitle: String) {
+    val uri = FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        file,
+    )
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "application/octet-stream"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    runCatching {
+        context.startActivity(Intent.createChooser(intent, chooserTitle))
     }
 }

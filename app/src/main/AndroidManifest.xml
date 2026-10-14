@@ -36,6 +36,21 @@
         </activity>
 
         <!--
+          Erlaubt das Teilen der verschluesselten Exportdatei, ohne dass
+          Speicherbereiche fuer andere Apps freigegeben werden.
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true"
+            tools:node="merge">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!--
           kmp-tor: der Resource-Initializer muss EAGER ueber androidx.startup laufen,
           damit die Pfade der entpackten Tor-Binaries in nativeLibraryDir aufgeloest
           werden, bevor Tor das erste Mal gestartet wird.

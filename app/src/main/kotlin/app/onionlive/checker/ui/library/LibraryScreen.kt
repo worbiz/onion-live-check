@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -47,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.onionlive.checker.R
@@ -74,6 +77,7 @@ fun LibraryScreen(
     torState: TorConnectionState,
     onBack: () -> Unit,
     onOpenDetail: (LibraryEntry) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var loeschenOffen by remember { mutableStateOf<LibraryEntry?>(null) }
@@ -92,6 +96,12 @@ fun LibraryScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.semanticsLabel(stringResource(R.string.settings_title)),
+                    ) {
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings_title))
+                    }
                     IconButton(
                         onClick = viewModel::recheckAll,
                         enabled = state.visibleEntries.isNotEmpty() &&
@@ -372,6 +382,9 @@ private fun UnreadableNotice(
         }
     }
 }
+
+private fun Modifier.semanticsLabel(label: String): Modifier =
+    this.semantics { contentDescription = label }
 
 private fun formatTimestamp(epochMs: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(epochMs))

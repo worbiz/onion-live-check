@@ -4,7 +4,10 @@ import android.content.Context
 import app.onionlive.checker.data.crypto.AesGcm
 import app.onionlive.checker.data.crypto.KeystoreSecretKeyProvider
 import app.onionlive.checker.data.library.EncryptedLibraryStore
+import app.onionlive.checker.data.export.LibraryExporter
+import app.onionlive.checker.data.library.LibraryDocument
 import app.onionlive.checker.data.library.LibraryRepository
+import app.onionlive.checker.data.settings.SettingsRepository
 import app.onionlive.checker.probe.DefaultLiveChecker
 import app.onionlive.checker.probe.LiveChecker
 import app.onionlive.checker.probe.ProbeEngine
@@ -26,6 +29,11 @@ interface AppContainer {
     val checker: LiveChecker
     val tor: TorSession
     val library: LibraryRepository
+    val settings: SettingsRepository
+    val exporter: LibraryExporter
+
+    /** Ersetzt den Inhalt der Bibliothek (Import). */
+    suspend fun replaceLibrary(document: LibraryDocument)
 
     fun shutdown()
 }
@@ -58,6 +66,14 @@ class DefaultAppContainer(
         ),
         scope = scope,
     )
+
+    override val settings: SettingsRepository = SettingsRepository(applicationContext)
+
+    override val exporter: LibraryExporter = LibraryExporter()
+
+    override suspend fun replaceLibrary(document: LibraryDocument) {
+        library.replaceAll(document)
+    }
 
     override fun shutdown() {
         scope.cancel()

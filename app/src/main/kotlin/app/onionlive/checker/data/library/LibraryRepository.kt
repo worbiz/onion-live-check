@@ -114,6 +114,27 @@ class LibraryRepository(
         }
     }
 
+    /**
+     * Ersetzt den gesamten Inhalt (Import aus einer Exportdatei).
+     *
+     * Bestaehigung liegt bewusst **ausserhalb**: Loeschen und Ersetzen in einem
+     * Schritt waere sonst nicht rueckgaengig zu machen, wenn der Import
+     * scheitert.
+     */
+    fun replaceAll(document: LibraryDocument) {
+        scope.launch {
+            writeLock.withLock {
+                store.save(document)
+                entries.value = document.entries
+                _state.value = LibraryState.Ready(document.entries)
+            }
+        }
+    }
+
+    /** Momentaufnahme fuer den Export. */
+    fun snapshot(): LibraryDocument =
+        LibraryDocument(entries = entries.value)
+
     /** Loescht die gesamte Bibliothek. */
     fun clear() {
         scope.launch {

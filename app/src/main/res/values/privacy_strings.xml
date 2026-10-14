@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Einstellungen -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_section_appearance">Darstellung</string>
+    <string name="settings_section_checks">Prüfung</string>
+    <string name="settings_section_tor">Tor</string>
+    <string name="settings_section_protection">Schutz</string>
+    <string name="settings_section_data">Daten</string>
+    <string name="settings_theme">Erscheinungsbild</string>
+    <string name="settings_max_attempts">Versuche pro Prüfung</string>
+    <string name="settings_attempts_hint">Mehrere Versuche helfen bei launischen Diensten. Jeder Versuch nutzt einen eigenen Tor-Circuit.</string>
+    <string name="settings_connect_timeout">Zeitlimit für den Verbindungsaufbau</string>
+    <string name="settings_read_timeout">Zeitlimit für die Antwort</string>
+    <string name="settings_keep_alive">Tor dauerhaft aktiv halten</string>
+    <string name="settings_keep_alive_hint">Tor läuft sonst nur während einer Prüfung. Dauerbetrieb verbraucht mehr Akku.</string>
+    <string name="settings_app_lock">App-Sperre</string>
+    <string name="settings_app_lock_hint">Beim Öffnen wird die Bildschirmsperre des Geräts verlangt.</string>
+    <string name="settings_app_lock_unavailable">Auf diesem Gerät ist keine Bildschirmsperre eingerichtet.</string>
+    <string name="settings_clipboard_clear">Zwischenablage automatisch löschen</string>
+    <string name="settings_clipboard_clear_hint">Kopierte Adressen werden nach kurzer Zeit entfernt.</string>
+    <string name="settings_privacy">Datenschutzerklärung</string>
+    <string name="settings_export">Bibliothek exportieren</string>
+    <string name="settings_export_hint">Erzeugt eine Datei, die nur mit deinem Passwort geöffnet werden kann.</string>
+    <string name="settings_import">Bibliothek importieren</string>
+    <string name="settings_import_hint">Wählt eine zuvor exportierte Datei aus.</string>
+    <string name="settings_clear_library">Bibliothek löschen</string>
+    <string name="settings_clear_hint">Alle Einträge werden unwiderruflich gelöscht.</string>
+    <string name="settings_passphrase_label">Passwort</string>
+    <string name="settings_passphrase_weak">Das Passwort ist zu kurz.</string>
+    <string name="settings_export_done">Export erstellt.</string>
+    <string name="settings_import_done">Import abgeschlossen.</string>
+    <string name="settings_library_cleared">Bibliothek gelöscht.</string>
+    <string name="action_confirm">Bestätigen</string>
+    <string name="value_seconds">%1$d s</string>
+    <string name="lock_title">App entsperren</string>
+    <string name="lock_subtitle">Zur Nutzung der Bibliothek wird die Gerätesperre verlangt.</string>
+
+    <!-- Datenschutzerklärung -->
+    <string name="privacy_title">Datenschutz</string>
+    <string name="privacy_intro">Onion Live Check speichert alles auf deinem Gerät. Es gibt keine Analyse, keine Werbung und keine Konten.</string>
+    <string name="privacy_permissions_title">Berechtigungen</string>
+    <string name="privacy_permissions">Die App nutzt genau eine Berechtigung: INTERNET. Sie wird für die Verbindung über Tor benötigt. Es werden keine Daten zu Standort, Kontakten, Telefon oder Geräte-Identität erhoben.</string>
+    <string name="privacy_network_title">Netzwerk</string>
+    <string name="privacy_network">Der gesamte Datenverkehr läuft über das Tor-Netzwerk. Geprüfte Onion-Adressen werden nur an Tor übergeben, nie an das lokale DNS. Es gibt keine Autovervollständigung – Eingaben werden nicht an Dritte gesendet.</string>
+    <string name="privacy_storage_title">Daten auf dem Gerät</string>
+    <string name="privacy_storage">Die Bibliothek liegt als eine einzige Datei vor, die vollständig mit AES-256-GCM verschlüsselt ist. Der Schlüssel liegt im Android-Keystore und kann das Gerät nicht verlassen. Cloud-Sicherung und Geräteübertragung sind abgeschaltet. Screenshots sind gesperrt.</string>
+    <string name="privacy_tor_title">Tor</string>
+    <string name="privacy_tor">Tor startet erst, wenn du eine Prüfung startest, und wird nach fünf Minuten ohne Aktivität beendet. Circuits und Verbindungsdaten liegen nur im Arbeitsspeicher. Zwischen Prüfungen wird ein eigener Circuit verwendet.</string>
+    <string name="privacy_not_title">Was die App nicht tut</string>
+    <string name="privacy_not">Keine Inhalte von Websites anzeigen oder speichern. Keine Hintergrundprüfungen. Keine Statistiken über deine Nutzung. Kein Zugriff aus der Ferne. Niemand außer dir kann sehen, welche Dienste du geprüft hast.</string>
+    <plurals name="settings_passphrase_hint">
+        <item quantity="one">Mindestens %1$d Zeichen.</item>
+        <item quantity="other">Mindestens %1$d Zeichen.</item>
+    </plurals>
+</resources>

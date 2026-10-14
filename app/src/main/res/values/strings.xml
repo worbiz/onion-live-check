@@ -108,7 +108,6 @@
     <string name="action_recheck_all">Alle erneut prüfen</string>
 
     <!-- Einstellungen (ab M5) -->
-    <string name="settings_title" tools:ignore="UnusedResources">Einstellungen</string>
     <string name="theme_system">Hell</string>
     <string name="theme_light">Dunkel</string>
     <string name="theme_dark">Systemeinstellung</string>

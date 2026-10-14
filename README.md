@@ -1,0 +1,85 @@
+# Onion Live Check
+
+Eine Android-App (Kotlin / Jetpack Compose), die prüft, ob ein **Tor Hidden Service**
+(`.onion`) live und erreichbar ist — mit einer Oberfläche im Stil einer Suchmaschine:
+Suchfeld, und statt „Suchen" der Button **„Live Check"**.
+
+**Grundprinzip: So wenig Nutzerdaten wie möglich. Alles bleibt auf dem Endgerät.**
+
+| | |
+|---|---|
+| Paketname | `app.onionlive.checker` |
+| Lizenz | GPLv3 |
+| Tor | Eingebettet (Tor 0.4.9.5 als Kindprozess), sekundär Orbot-SOCKS |
+| ABIs | `arm64-v8a`, `armeabi-v7a` |
+| minSdk / targetSdk | 26 / 36 |
+
+---
+
+## Datenschutz auf einen Blick
+
+- **Kein Analytics, keine Crash-Reports, keine Play Services, kein Firebase.**
+- **Eine Berechtigung:** `INTERNET` (plus `POST_NOTIFICATIONS`, nur wenn „Tor dauerhaft aktiv"
+  bewusst aktiviert wird).
+- **Keine Cloud-Sicherung:** `allowBackup=false`, `dataExtractionRules` schließen alles aus.
+- **Keine Klartext-Anfragen:** Die App implementiert HTTP selbst über den Tor-SOCKS-Socket.
+  `usesCleartextTraffic=false` bleibt scharf — ein versehentlicher Direktzugriff ist strukturell
+  ausgeschlossen.
+- **Bibliothek verschlüsselt:** AES-256-GCM mit nicht-exportierbarem Android-Keystore-Schlüssel,
+  ausschließlich im app-privaten Speicher.
+- **Kein Screenshot-Schutz vergessen:** `FLAG_SECURE` auf allen Screens.
+- **Keine Suchvorschläge:** Autovervollständigung würde getippte Adressen an Dritte leaken.
+- **Tor läuft nur bei Bedarf:** Start beim ersten Check, Stopp nach 5 min Idle.
+  Tor-State liegt im `cacheDir` und nur im RAM (`AvoidDiskWrites`).
+
+Details: [`docs/PRIVACY.md`](docs/PRIVACY.md) · Bedrohungsmodell: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)
+
+---
+
+## Funktionsumfang
+
+- Prüfung von v3-`.onion`-Adressen inkl. lokaler Validierung (Prüfsumme → Tippfehler und
+  Typo-Squatting werden erkannt, **ohne** dass die Adresse das Gerät verlässt)
+- Statusklassifikation: `ONLINE`, `REACHABLE`, `OFFLINE`, `UNSTABLE`, `TIMEOUT`, `PROTECTED`,
+  `TOR_UNAVAILABLE`, `INVALID`, `UNKNOWN`
+- Metadaten je Prüfung: HTTP-Statuscode, Latenz, TLS/Zertifikat, Server-Header, Titel,
+  Zeitpunkt, v3-Fingerprint (abgeleiteter Public Key)
+- Lokale, verschlüsselte **Bibliothek** mit Detailansicht, Verlauf und Bulk-Recheck
+- Dark Mode (System / Hell / Dunkel), UI-Sprache Deutsch (Standard) und Englisch
+- Optionaler App-Lock über Biometrie, verschlüsselter Export/Import
+
+**Nicht** enthalten (bewusste Entscheidung): In-App-Seitenvorschau und Hintergrundprüfungen.
+Beide würden Angriffsfläche bzw. Akkuverbrauch und stille Datenflüsse eröffnen.
+
+---
+
+## Bauen
+
+Voraussetzungen: JDK 17, Android SDK (Platform 36, Build-Tools 35+).
+
+```bash
+export ANDROID_HOME="$HOME/Android/Sdk"
+./gradlew assembleDebug        # Debug-APK
+./gradlew test                 # JVM-Unit-Tests (inkl. Mock-SOCKS5-Server)
+./gradlew bundleRelease        # signiertes Release-Bundle (erfordert keystore.properties)
+```
+
+**Signierung:** Der Keystore wird lokal erzeugt und **niemals** eingecheckt
+(siehe `.gitignore`). `keystore.properties` erwartet:
+
+```properties
+storeFile=/absoluter/pfad/zu/onion-live-check.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+Release-Artefakte werden über GitHub Releases mit CI-Workflow bereitgestellt
+(siehe `.github/workflows/`), Secrets ausschließlich als GitHub Secrets.
+
+---
+
+## Lizenz
+
+GPLv3 — siehe [`LICENSE`](LICENSE). Die App bindet Tor ein (Tor ist GPL); die
+`--enable-gpl`-Variante der Tor-Builds wird verwendet.

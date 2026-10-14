@@ -1,0 +1,31 @@
+# --- Android / Gradle ---
+*.iml
+.gradle/
+local.properties
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# --- Signierung: NIEMALS committen ---
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# --- IDE ---
+.idea/
+*.iml
+.vscode/
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- Lokale/Temporäre Artefakte ---
+/tools/
+*.log

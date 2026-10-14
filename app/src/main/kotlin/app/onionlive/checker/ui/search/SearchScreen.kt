@@ -1,6 +1,5 @@
 package app.onionlive.checker.ui.search
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,71 +13,96 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.onionlive.checker.R
+import app.onionlive.checker.domain.OnionAddress
+// Alias, weil im ui-Paket weitere `Result`-Typen existieren
+import app.onionlive.checker.domain.OnionAddress.Companion.Reason
+import app.onionlive.checker.domain.OnionAddress.Companion.Result as AddressResult
+import app.onionlive.checker.probe.ProbeOutcome
+import app.onionlive.checker.ui.components.LabeledValue
+import app.onionlive.checker.ui.components.MonospaceText
+import app.onionlive.checker.ui.components.StatusChip
+import app.onionlive.checker.ui.components.TorStatusBar
+import app.onionlive.checker.ui.components.statusVisuals
 import app.onionlive.checker.ui.theme.ThemeMode
 
-/** SYSTEM -> LIGHT -> DARK -> SYSTEM */
-private fun ThemeMode.next(): ThemeMode = when (this) {
-    ThemeMode.SYSTEM -> ThemeMode.LIGHT
-    ThemeMode.LIGHT -> ThemeMode.DARK
-    ThemeMode.DARK -> ThemeMode.SYSTEM
-}
-
 /**
- * Startseite im Stil einer Suchmaschine: Eingabefeld, Button "Live Check",
- * Statusleiste fuer die Tor-Verbindung.
- *
- * M0: UI-Shell. Die Prueflogik folgt in M2.
+ * Startseite im Stil einer Suchmaschine: Eingabefeld, Button "Live Check"
+ * und direkt darunter das Ergebnis.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
 fun SearchScreen(
+    viewModel: SearchViewModel,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onOpenDetails: (ProbeOutcome) -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val clipboard = LocalClipboardManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    val nextThemeLabel = when (themeMode) {
+        ThemeMode.SYSTEM -> R.string.theme_light
+        ThemeMode.LIGHT -> R.string.theme_dark
+        ThemeMode.DARK -> R.string.theme_system
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    IconButton(onClick = { onThemeModeChange(themeMode.next()) }) {
+                    IconButton(
+                        onClick = { onThemeModeChange(themeMode.next()) },
+                        modifier = Modifier.semanticsLabel(stringResource(nextThemeLabel)),
+                    ) {
                         Icon(
                             imageVector = when (themeMode) {
                                 ThemeMode.SYSTEM -> Icons.Filled.LightMode
                                 ThemeMode.LIGHT -> Icons.Filled.DarkMode
                                 ThemeMode.DARK -> Icons.Filled.LightMode
                             },
-                            contentDescription = null,
+                            contentDescription = stringResource(nextThemeLabel),
                         )
                     }
                 },
@@ -90,11 +114,11 @@ fun SearchScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .imePadding(),
-            contentAlignment = Alignment.Center,
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 560.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -108,102 +132,286 @@ fun SearchScreen(
 
                 Spacer(Modifier.height(40.dp))
 
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    placeholder = { Text(stringResource(R.string.search_hint)) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Clear,
-                                    contentDescription = stringResource(R.string.action_clear),
-                                )
+                Column(Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = state.input,
+                        onValueChange = viewModel::onInputChange,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semanticsLabel(stringResource(R.string.search_input_label)),
+                        singleLine = true,
+                        shape = RoundedCornerShape(28.dp),
+                        placeholder = { Text(stringResource(R.string.search_hint)) },
+                        isError = state.input.isNotBlank() &&
+                            state.inputValidation is AddressResult.Invalid,
+                        supportingText = {
+                            InputHint(state.input, state.inputValidation)
+                        },
+                        trailingIcon = {
+                            if (state.input.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.onInputChange("") }) {
+                                    Icon(
+                                        Icons.Filled.Clear,
+                                        contentDescription = stringResource(R.string.action_clear),
+                                    )
+                                }
                             }
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = {
+                                keyboard?.hide()
+                                viewModel.onCheck()
+                            },
+                        ),
+                    )
+
+                    Spacer(Modifier.height(16.dp))
+
+                    Button(
+                        onClick = {
+                            keyboard?.hide()
+                            viewModel.onCheck()
+                        },
+                        enabled = state.canCheck,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .semanticsLabel(stringResource(R.string.action_live_check)),
+                        shape = RoundedCornerShape(26.dp),
+                    ) {
+                        if (state.isBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        } else {
+                            Icon(Icons.Filled.Search, contentDescription = null)
                         }
-                    },
-                )
-
-                Spacer(Modifier.height(20.dp))
-
-                Button(
-                    onClick = { /* M2: Pruefung starten */ },
-                    enabled = query.isNotBlank(),
-                    modifier = Modifier.height(52.dp),
-                    shape = RoundedCornerShape(26.dp),
-                ) {
-                    Icon(Icons.Filled.Search, contentDescription = null)
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.action_live_check))
+                        Spacer(Modifier.width(10.dp))
+                        Text(stringResource(R.string.action_live_check))
+                    }
                 }
 
-                Spacer(Modifier.height(40.dp))
+                Spacer(Modifier.height(28.dp))
 
-                AnimatedVisibility(visible = query.isNotBlank()) {
-                    Text(
-                        text = stringResource(R.string.placeholder_milestone),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+                when (val phase = state.phase) {
+                    is SearchPhase.Idle -> Unit
+
+                    is SearchPhase.Checking -> CheckingCard(phase.input)
+
+                    is SearchPhase.Done -> ResultCard(
+                        outcome = phase.outcome,
+                        onCopy = { text ->
+                            clipboard.setText(AnnotatedString(text))
+                        },
+                        onDetails = { onOpenDetails(phase.outcome) },
+                        onDismiss = viewModel::onResultDismissed,
                     )
                 }
 
-                Spacer(Modifier.height(48.dp))
+                Spacer(Modifier.height(120.dp))
             }
 
             TorStatusBar(
+                state = state.torState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .semanticsLabel(stringResource(R.string.tor_status_label)),
             )
         }
     }
 }
 
-/**
- * Tor-Statusleiste. M0: dauerhaft "idle" (Tor startet erst ab M1/M2 beim Check),
- * Layout ist bereits fuer den echten Zustand vorbereitet.
- */
+/** Live-Hinweis unter dem Eingabefeld - zeigt Tippfehler, bevor etwas gesendet wird. */
 @Composable
-private fun TorStatusBar(modifier: Modifier = Modifier) {
+private fun InputHint(input: String, validation: AddressResult) {
+    when (validation) {
+        is AddressResult.Valid -> Text(
+            text = stringResource(
+                R.string.input_hint_valid,
+                validation.address.fingerprintShort,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+        )
+
+        is AddressResult.Invalid -> if (input.isNotBlank()) {
+            Text(
+                text = stringResource(reasonMessage(validation.reason)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+private fun reasonMessage(reason: Reason): Int = when (reason) {
+    Reason.LEER -> R.string.reason_empty
+    Reason.KEIN_ONION -> R.string.reason_not_onion
+    Reason.LAENGE_FALSCH -> R.string.reason_length
+    Reason.ZEICHEN_UNGUELTIG -> R.string.reason_chars
+    Reason.DEKODIERUNG_FEHLGESCHLAGEN -> R.string.reason_chars
+    Reason.VERSION_UNBEKANNT -> R.string.reason_version
+    Reason.PRUEFSUMME_FALSCH -> R.string.reason_checksum
+}
+
+@Composable
+private fun CheckingCard(input: String) {
     Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = stringResource(R.string.checking_title),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            MonospaceText(text = input)
+            Text(
+                text = stringResource(R.string.checking_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResultCard(
+    outcome: ProbeOutcome,
+    onCopy: (String) -> Unit,
+    onDetails: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val (_, labelRes) = statusVisuals(outcome.status)
+
+    Card(
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Filled.PowerSettingsNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = stringResource(R.string.tor_status_idle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                StatusChip(status = outcome.status, modifier = Modifier.weight(1f))
+                IconButton(
+                    onClick = { onCopy(outcome.address?.host ?: outcome.rawInput) },
+                    modifier = Modifier.semanticsLabel(stringResource(R.string.action_copy)),
+                ) {
+                    Icon(
+                        Icons.Filled.ContentCopy,
+                        contentDescription = stringResource(R.string.action_copy),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            MonospaceText(text = outcome.address?.host ?: outcome.rawInput, maxLines = 1)
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Metadaten - nur was vorhanden ist
+            outcome.title?.let { LabeledValue(stringResource(R.string.field_title), it) }
+            outcome.httpStatus?.let {
+                LabeledValue(stringResource(R.string.field_http_status), it.toString(), monospace = true)
+            }
+            LabeledValue(
+                label = stringResource(R.string.field_latency),
+                value = stringResource(R.string.value_ms, outcome.elapsedMs),
+                monospace = true,
+            )
+            outcome.serverHeader?.let {
+                LabeledValue(stringResource(R.string.field_server), it, monospace = true)
+            }
+            outcome.address?.let {
+                LabeledValue(
+                    label = stringResource(R.string.field_fingerprint),
+                    value = it.fingerprintShort,
+                    monospace = true,
                 )
             }
-            Icon(
-                imageVector = Icons.Filled.PowerSettingsNew,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+
+            // Sonderhinweise
+            if (outcome.externalRedirect) {
+                NoticeCard(
+                    text = stringResource(R.string.notice_external_redirect),
+                    isWarning = true,
+                )
+            }
+            if (outcome.tlsSubject != null) {
+                LabeledValue(stringResource(R.string.field_tls_subject), outcome.tlsSubject)
+            }
+            if (outcome.tlsIssuer != null) {
+                LabeledValue(stringResource(R.string.field_tls_issuer), outcome.tlsIssuer)
+            }
+            if (outcome.tlsNotAfter != null) {
+                LabeledValue(stringResource(R.string.field_tls_valid_until), outcome.tlsNotAfter)
+            }
+            if (outcome.detail != null) {
+                LabeledValue(
+                    label = stringResource(R.string.field_detail),
+                    value = outcome.detail,
+                    monospace = true,
+                )
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onDetails) {
+                    Text(stringResource(R.string.action_details))
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.action_dismiss))
+                }
+            }
         }
     }
 }
+
+@Composable
+private fun NoticeCard(text: String, isWarning: Boolean) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (isWarning) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.secondaryContainer
+            },
+        ),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(14.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isWarning) {
+                MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            },
+        )
+    }
+}
+
+/** SYSTEM -> LIGHT -> DARK -> SYSTEM */
+private fun ThemeMode.next(): ThemeMode = when (this) {
+    ThemeMode.SYSTEM -> ThemeMode.LIGHT
+    ThemeMode.LIGHT -> ThemeMode.DARK
+    ThemeMode.DARK -> ThemeMode.SYSTEM
+}
+
+private fun Modifier.semanticsLabel(label: String): Modifier =
+    this.semantics { contentDescription = label }

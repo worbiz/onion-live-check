@@ -1,32 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!--
-      Ein Teil der Strings wird erst in den folgenden Meilensteinen verwendet
-      (Tor-Statuszustaende, Einstellungen, Bibliothek). Unbenutzte Strings sind
-      daher erwartet und kein Fehler.
-    -->
-
     <string name="app_name">Onion Live Check</string>
 
     <!-- Startseite -->
     <string name="search_headline">Hidden Service prüfen</string>
-    <string name="search_hint">protonmail…onion</string>
+    <string name="search_hint">…onion</string>
+    <string name="search_input_label">Adresse eines Hidden Service</string>
     <string name="action_live_check">Live Check</string>
     <string name="action_clear">Eingabe leeren</string>
+    <string name="action_copy">Adresse kopieren</string>
+    <string name="action_details">Details</string>
+    <string name="action_dismiss">Schließen</string>
+    <string name="action_back">Zurück</string>
 
-    <!-- Tor-Statusleiste (ab M1 aktiv) -->
+    <!-- Eingabehinweise (live, noch bevor gesendet wird) -->
+    <string name="input_hint_valid">Fingerabdruck %1$s</string>
+    <string name="reason_empty">Bitte eine Adresse eingeben</string>
+    <string name="reason_not_onion">Keine .onion-Adresse</string>
+    <string name="reason_length">Adresse muss 56 Zeichen haben</string>
+    <string name="reason_chars">Ungültige Zeichen in der Adresse</string>
+    <string name="reason_version">Unbekannte Adressversion</string>
+    <string name="reason_checksum">Prüfsumme stimmt nicht – Tippfehler?</string>
+
+    <!-- Status -->
+    <string name="status_online">Online</string>
+    <string name="status_reachable">Erreichbar, antwortet nicht korrekt</string>
+    <string name="status_offline">Offline</string>
+    <string name="status_unstable">Instabil</string>
+    <string name="status_timeout">Zeitüberschreitung</string>
+    <string name="status_tor_unavailable">Tor nicht verfügbar</string>
+    <string name="status_invalid">Ungültige Adresse</string>
+    <string name="status_unknown">Unbekannt</string>
+
+    <!-- Tor-Statusleiste -->
+    <string name="tor_status_label">Tor-Status</string>
     <string name="tor_status_idle">Tor nicht gestartet</string>
-    <string name="tor_status_booting" tools:ignore="UnusedResources">Tor verbindet…</string>
-    <string name="tor_status_ready" tools:ignore="UnusedResources">Tor bereit</string>
-    <string name="tor_status_error" tools:ignore="UnusedResources">Tor nicht verfügbar</string>
-    <string name="tor_start" tools:ignore="UnusedResources">Tor starten</string>
+    <string name="tor_status_booting">Tor verbindet…</string>
+    <string name="tor_status_ready">Tor bereit</string>
+    <string name="tor_status_start_failed">Tor konnte nicht gestartet werden</string>
+    <string name="tor_status_network">Tor erreicht das Netzwerk nicht</string>
+    <string name="tor_status_timeout">Tor-Zeitüberschreitung</string>
+    <string name="tor_status_crashed">Tor wurde beendet</string>
+    <string name="tor_progress">%1$d %%</string>
+    <string name="tor_start">Erneut versuchen</string>
 
-    <!-- Platzhalter bis M2 -->
-    <string name="placeholder_milestone">Prüflogik folgt in Meilenstein 2</string>
+    <!-- Prüfung läuft -->
+    <string name="checking_title">Prüfung läuft</string>
+    <string name="checking_hint">Die erste Verbindung muss Tor erst starten. Das kann eine Minute dauern.</string>
+
+    <!-- Ergebnisfelder -->
+    <string name="field_title">Titel</string>
+    <string name="field_http_status">HTTP-Status</string>
+    <string name="field_latency">Antwortzeit</string>
+    <string name="field_server">Server</string>
+    <string name="field_fingerprint">Fingerabdruck</string>
+    <string name="field_content_type">Inhaltstyp</string>
+    <string name="field_location">Weiterleitung</string>
+    <string name="field_detail">Technische Angabe</string>
+    <string name="field_host">Adresse</string>
+    <string name="field_public_key">Public Key (base32)</string>
+    <string name="field_attempts">Versuche</string>
+    <string name="field_tls_protocol">TLS-Version</string>
+    <string name="field_tls_cipher">Cipher</string>
+    <string name="field_tls_subject">Zertifikat (Betreff)</string>
+    <string name="field_tls_issuer">Zertifikat (Aussteller)</string>
+    <string name="field_tls_valid_until">Gültig bis</string>
+    <string name="field_redirect">Hinweis</string>
+    <string name="value_ms">%1$d ms</string>
+    <string name="value_none">—</string>
+
+    <!-- Hinweise -->
+    <string name="notice_external_redirect">Die Seite leitet auf eine Adresse außerhalb von .onion weiter. Diese Weiterleitung wurde nicht befolgt.</string>
+    <string name="details_no_content">Es werden keine Inhalte der Seite gespeichert oder angezeigt.</string>
+
+    <!-- Details -->
+    <string name="details_title">Prüfdetails</string>
+    <string name="section_connection">Verbindung</string>
+    <string name="section_http">Webserver</string>
+    <string name="section_tls">TLS</string>
+    <string name="section_notes">Hinweise</string>
 
     <!-- Einstellungen (ab M5) -->
     <string name="settings_title" tools:ignore="UnusedResources">Einstellungen</string>
-    <string name="theme_system" tools:ignore="UnusedResources">System</string>
-    <string name="theme_light" tools:ignore="UnusedResources">Hell</string>
-    <string name="theme_dark" tools:ignore="UnusedResources">Dunkel</string>
+    <string name="theme_system">Hell</string>
+    <string name="theme_light">Dunkel</string>
+    <string name="theme_dark">Systemeinstellung</string>
 </resources>

@@ -45,6 +45,7 @@ import app.onionlive.checker.core.crypto.Pbkdf2
 import app.onionlive.checker.data.library.LibraryRepository
 import app.onionlive.checker.data.settings.AppSettings
 import app.onionlive.checker.data.settings.SettingsRepository
+import app.onionlive.checker.data.settings.TorSourcePreference
 import app.onionlive.checker.ui.theme.ThemeMode
 
 /**
@@ -57,6 +58,7 @@ fun SettingsScreen(
     settingsRepository: SettingsRepository,
     libraryRepository: LibraryRepository,
     lockAvailable: Boolean,
+    orbotInstalled: Boolean = false,
     onBack: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onExport: (String) -> Unit,
@@ -144,6 +146,52 @@ fun SettingsScreen(
             Spacer(Modifier.height(20.dp))
 
             SectionTitle(stringResource(R.string.settings_section_tor))
+
+            Text(
+                text = stringResource(R.string.settings_tor_source),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TorSourcePreference.entries.forEach { preference ->
+                    val verfuegbar = preference != TorSourcePreference.ORBOT || orbotInstalled
+                    TextButton(
+                        onClick = { scope.launch { settingsRepository.setTorSource(preference) } },
+                        enabled = verfuegbar,
+                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                            containerColor = if (preference == settings.torSource) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                when (preference) {
+                                    TorSourcePreference.AUTO -> R.string.settings_tor_source_auto
+                                    TorSourcePreference.EMBEDDED -> R.string.settings_tor_source_embedded
+                                    TorSourcePreference.ORBOT -> R.string.settings_tor_source_orbot
+                                },
+                            ),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(
+                    if (orbotInstalled) {
+                        R.string.settings_tor_source_hint
+                    } else {
+                        R.string.settings_tor_source_orbot_missing
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(12.dp))
 
             SwitchSetting(
                 title = stringResource(R.string.settings_keep_alive),

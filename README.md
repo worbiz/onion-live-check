@@ -10,7 +10,7 @@ Suchfeld, und statt „Suchen" der Button **„Live Check"**.
 |---|---|
 | Paketname | `app.onionlive.checker` |
 | Lizenz | GPLv3 |
-| Tor | Eingebettet (Tor 0.4.9.5 als Kindprozess), sekundär Orbot-SOCKS |
+| Tor | Eingebettet (Tor 0.4.9.5 als Kindprozess), Ausweichweg Orbot-SOCKS |
 | ABIs | `arm64-v8a`, `armeabi-v7a` |
 | minSdk / targetSdk | 26 / 36 |
 
@@ -98,8 +98,8 @@ v2/v3-Signaturschema.
 | M4 | Verschlüsselte Bibliothek, Verlauf, Bulk-Recheck | fertig |
 | M5 | Einstellungen, App-Lock, verschlüsselter Export | fertig |
 | M6 | Einstellungen verdrahtet, Release, Signierung, CI | fertig |
+| M7 | Orbot-Ausweichweg für zensierte Netze | fertig |
 | — | **Gerätetest** | **offen** |
-| — | Orbot-Fallback für Netze ohne Bridge | offen |
 
 Dokumentation je Meilenstein in [`docs/`](docs/), jeweils mit den Befunden aus
 den Tests und den bewussten Abweichungen von der ursprünglichen Planung.

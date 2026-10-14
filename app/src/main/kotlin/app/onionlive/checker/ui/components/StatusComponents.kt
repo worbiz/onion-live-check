@@ -98,6 +98,8 @@ fun StatusChip(
 fun TorStatusBar(
     state: TorConnectionState,
     modifier: Modifier = Modifier,
+    /** Welche Tor-Quelle genutzt wird - fuer den Nutzer sichtbar. */
+    source: app.onionlive.checker.tor.TorSource? = null,
     onStartClick: (() -> Unit)? = null,
 ) {
     val (icon, labelRes, progress) = when (state) {
@@ -158,6 +160,22 @@ fun TorStatusBar(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.tor_progress, progress),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                // Die genutzte Quelle offenlegen: ein stiller Wechsel auf eine
+                // Fremd-App waere unhinweisend.
+                source?.let { used ->
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(
+                            when (used) {
+                                app.onionlive.checker.tor.TorSource.EMBEDDED -> R.string.tor_source_embedded
+                                app.onionlive.checker.tor.TorSource.ORBOT -> R.string.tor_source_orbot
+                            },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

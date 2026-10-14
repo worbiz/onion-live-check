@@ -40,6 +40,9 @@ interface TorController {
      * laeuft nur waehrend einer Pruefung und wird danach beendet.
      */
     fun setKeepAlive(enabled: Boolean)
+
+    /** Welche Quelle aktuell genutzt wird; null, solange keine aktiv ist. */
+    val activeSource: StateFlow<TorSource?> get() = MutableStateFlow(null)
 }
 
 /**

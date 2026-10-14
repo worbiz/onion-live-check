@@ -16,6 +16,18 @@ import java.io.IOException
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
+/** Auswahl der Tor-Quelle. */
+enum class TorSourcePreference {
+    /** Eigenes Tor, bei Bedarf Orbot als Ausweichweg. */
+    AUTO,
+
+    /** Ausschliesslich das eingebettete Tor. */
+    EMBEDDED,
+
+    /** Ausschliesslich Orbot. */
+    ORBOT,
+}
+
 /**
  * Alle Einstellungen der App.
  *
@@ -29,6 +41,7 @@ data class AppSettings(
     val connectTimeoutSeconds: Int = 10,
     val readTimeoutSeconds: Int = 60,
     val torKeepAlive: Boolean = false,
+    val torSource: TorSourcePreference = TorSourcePreference.AUTO,
     val appLockEnabled: Boolean = false,
     val clipboardAutoClear: Boolean = true,
 ) {
@@ -66,6 +79,8 @@ class SettingsRepository(context: Context) {
 
     suspend fun setTorKeepAlive(enabled: Boolean) = store.edit { it[KEY_KEEP_ALIVE] = enabled }
 
+    suspend fun setTorSource(value: TorSourcePreference) = store.edit { it[KEY_TOR_SOURCE] = value.name }
+
     suspend fun setAppLockEnabled(enabled: Boolean) = store.edit { it[KEY_APP_LOCK] = enabled }
 
     suspend fun setClipboardAutoClear(enabled: Boolean) = store.edit { it[KEY_CLIPBOARD] = enabled }
@@ -80,6 +95,9 @@ class SettingsRepository(context: Context) {
             connectTimeoutSeconds = (this[KEY_CONNECT_TIMEOUT] ?: 10).coerceIn(TIMEOUT_MIN, TIMEOUT_MAX),
             readTimeoutSeconds = (this[KEY_READ_TIMEOUT] ?: 60).coerceIn(TIMEOUT_MIN, TIMEOUT_MAX),
             torKeepAlive = this[KEY_KEEP_ALIVE] ?: false,
+            torSource = this[KEY_TOR_SOURCE]?.let {
+                runCatching { TorSourcePreference.valueOf(it) }.getOrNull()
+            } ?: TorSourcePreference.AUTO,
             appLockEnabled = this[KEY_APP_LOCK] ?: false,
             clipboardAutoClear = this[KEY_CLIPBOARD] ?: true,
         )
@@ -93,6 +111,7 @@ class SettingsRepository(context: Context) {
         private val KEY_KEEP_ALIVE = booleanPreferencesKey("tor_keep_alive")
         private val KEY_APP_LOCK = booleanPreferencesKey("app_lock_enabled")
         private val KEY_CLIPBOARD = booleanPreferencesKey("clipboard_auto_clear")
+        private val KEY_TOR_SOURCE = stringPreferencesKey("tor_source")
 
         const val ATTEMPTS_MIN = 1
         const val ATTEMPTS_MAX = 5

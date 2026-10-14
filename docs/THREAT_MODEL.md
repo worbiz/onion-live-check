@@ -54,7 +54,7 @@ Dienst und wertet SOCKS-Antwort, TLS-Ergebnis und HTTP-Status aus.
 
 | Risiko | Bewertung | Umgang |
 |---|---|---|
-| Tor kann in zensierten Netzen nicht bootstrappen (keine Pluggable Transports im Build) | hoch in betroffenen Regionen | `OrbotSocksProvider` als zweite Tor-Quelle |
+| Tor kann in zensierten Netzen nicht bootstrappen (keine Pluggable Transports im Build) | hoch in betroffenen Regionen | Umgesetzt (M7): automatischer Ausweichweg auf Orbot-SOCKS, sichtbar in der Statusleiste, umschaltbar in den Einstellungen |
 | Onion-Service antwortet sporadisch | normal | Retries; widersprüchliche Ergebnisse → `UNSTABLE`, keine Falschmeldung |
 | Falsch-negative Prüfung durch Circuit-Problem | mittel | mehrere Circuits, Status `UNSTABLE`, Hinweis im UI |
 | Fehlende Bridges im gebündelten Tor | mittel | dokumentiert; Brücken wären über Orbot nutzbar |

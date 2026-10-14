@@ -42,6 +42,8 @@
     <string name="tor_status_timeout">Tor-Zeitüberschreitung</string>
     <string name="tor_status_crashed">Tor wurde beendet</string>
     <string name="tor_progress">%1$d %%</string>
+    <string name="tor_source_embedded">Quelle: eigenes Tor</string>
+    <string name="tor_source_orbot">Quelle: Orbot</string>
     <string name="tor_start">Erneut versuchen</string>
 
     <!-- Prüfung läuft -->
@@ -106,6 +108,14 @@
     <string name="action_cancel">Abbrechen</string>
     <string name="action_retry">Erneut versuchen</string>
     <string name="action_recheck_all">Alle erneut prüfen</string>
+
+    <!-- Tor-Quelle -->
+    <string name="settings_tor_source">Tor-Quelle</string>
+    <string name="settings_tor_source_auto">Automatisch</string>
+    <string name="settings_tor_source_embedded">Eigenes Tor</string>
+    <string name="settings_tor_source_orbot">Orbot</string>
+    <string name="settings_tor_source_hint">Das eingebettete Tor bringt keine Bridges mit. In stark zensierten Netzen kann es keine Verbindung aufbauen; Orbot kommt dort über Snowflake und obfs4 durch.</string>
+    <string name="settings_tor_source_orbot_missing">Orbot ist auf diesem Gerät nicht installiert.</string>
 
     <!-- Einstellungen (ab M5) -->
     <string name="theme_system">Hell</string>

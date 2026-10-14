@@ -10,6 +10,9 @@ import app.onionlive.checker.data.library.LibraryRepository
 import app.onionlive.checker.data.settings.SettingsRepository
 import app.onionlive.checker.probe.DefaultLiveChecker
 import app.onionlive.checker.probe.LiveChecker
+import app.onionlive.checker.tor.FallbackTorController
+import app.onionlive.checker.tor.OrbotSocksClient
+import app.onionlive.checker.tor.TorController
 import app.onionlive.checker.tor.TorRuntimeManager
 import app.onionlive.checker.tor.TorSession
 import kotlinx.coroutines.CoroutineScope
@@ -26,10 +29,12 @@ import kotlinx.coroutines.cancel
  */
 interface AppContainer {
     val checker: LiveChecker
-    val tor: TorSession
+    val tor: TorController
     val library: LibraryRepository
     val settings: SettingsRepository
     val exporter: LibraryExporter
+    /** Orbot installiert und startbar? */
+    val orbotInstalled: Boolean
 
     /** Ersetzt den Inhalt der Bibliothek (Import). */
     suspend fun replaceLibrary(document: LibraryDocument)
@@ -46,7 +51,25 @@ class DefaultAppContainer(
 
     private val torManager = TorRuntimeManager(applicationContext)
 
-    override val tor: TorSession = TorSession(torManager, scope)
+    /** Muss vor `tor` initialisiert sein - die Ausweichlogik liest daraus. */
+    override val settings: SettingsRepository = SettingsRepository(applicationContext)
+
+    private val embeddedTor: TorSession = TorSession(torManager, scope)
+
+    private val orbotClient: OrbotSocksClient = OrbotSocksClient()
+
+    /**
+     * Die Tor-Quelle mit Ausweichweg: zuerst das eigene Tor, bei
+     * Netzwerkfehlern Orbot (das Bridges mitbringt).
+     */
+    override val tor: FallbackTorController = FallbackTorController(
+        embedded = embeddedTor,
+        orbot = orbotClient,
+        settings = settings.settings,
+        scope = scope,
+    )
+
+    override val orbotInstalled: Boolean get() = orbotAvailable
 
 
     /**
@@ -61,8 +84,6 @@ class DefaultAppContainer(
         ),
         scope = scope,
     )
-
-    override val settings: SettingsRepository = SettingsRepository(applicationContext)
 
     /**
      * Der Checker liest die Einstellungen bei jeder Pruefung neu - eine
@@ -83,4 +104,9 @@ class DefaultAppContainer(
         scope.cancel()
         torManager.stop()
     }
+
+    private val orbotAvailable: Boolean = runCatching {
+        applicationContext.packageManager.getPackageInfo(OrbotSocksClient.ORBOT_PACKAGE, 0)
+        true
+    }.getOrDefault(false)
 }

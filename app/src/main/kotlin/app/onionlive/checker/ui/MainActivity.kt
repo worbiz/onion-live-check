@@ -94,6 +94,7 @@ private fun AppRoot(
     val settings by container.settings.settings
         .collectAsStateWithLifecycle(initialValue = app.onionlive.checker.data.settings.AppSettings())
     val torState by container.tor.state.collectAsStateWithLifecycle()
+    val torSource by container.tor.activeSource.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -177,6 +178,7 @@ private fun AppRoot(
             Destination.LIBRARY -> LibraryScreen(
                 viewModel = libraryViewModel,
                 torState = torState,
+                torSource = torSource,
                 onBack = { destination = Destination.SEARCH },
                 onOpenDetail = { eintrag ->
                     libraryEntryAddress = eintrag.address
@@ -215,6 +217,7 @@ private fun AppRoot(
                 settingsRepository = container.settings,
                 libraryRepository = container.library,
                 lockAvailable = appLock.isAvailable(),
+                orbotInstalled = container.orbotInstalled,
                 onBack = { destination = Destination.SEARCH },
                 onOpenPrivacy = { destination = Destination.PRIVACY },
                 onExport = { passphrase ->

@@ -75,6 +75,7 @@ import java.util.Date
 fun LibraryScreen(
     viewModel: LibraryViewModel,
     torState: TorConnectionState,
+    torSource: app.onionlive.checker.tor.TorSource? = null,
     onBack: () -> Unit,
     onOpenDetail: (LibraryEntry) -> Unit,
     onOpenSettings: () -> Unit,
@@ -181,6 +182,7 @@ fun LibraryScreen(
 
             TorStatusBar(
                 state = torState,
+                source = torSource,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()

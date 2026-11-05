@@ -198,10 +198,16 @@ class ProbeEngine(
 /** Ueberfuehrt das HTTP-Ergebnis in einen Status. */
 private fun HttpProbe.Result.toStatus(): CheckStatus {
     if (httpStatus == null) {
-        return when (error) {
+        return when {
+            error == "TIMEOUT" -> CheckStatus.TIMEOUT
             // Verbindung stand, aber TLS/HTTP ist defekt: erreichbar, aber kaputt
-            "TLS_HANDSHAKE", "TLS_CERTIFICATE", "IO_ERROR", "PROTOCOL_ERROR" -> CheckStatus.REACHABLE
-            "TIMEOUT" -> CheckStatus.TIMEOUT
+            error in setOf("TLS_HANDSHAKE", "TLS_CERTIFICATE", "IO_ERROR", "PROTOCOL_ERROR") ->
+                CheckStatus.REACHABLE
+
+            // Zweiter SOCKS-Verbindungsversuch scheiterte (z. B. Circuit-Wechsel
+            // zwischen den beiden Verbindungen): Dienst als offline werten
+            error?.startsWith("SOCKS_") == true -> CheckStatus.OFFLINE
+
             else -> CheckStatus.UNKNOWN
         }
     }

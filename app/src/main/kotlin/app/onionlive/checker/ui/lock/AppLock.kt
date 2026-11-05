@@ -30,10 +30,22 @@ class AppLock(private val activity: FragmentActivity) {
     private val allowedAuthenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or
         BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
-    /** Ist auf diesem Geraet ueberhaupt eine Sperre moeglich? */
-    fun isAvailable(): Boolean =
-        BiometricManager.from(activity).canAuthenticate(allowedAuthenticators) ==
+    /**
+     * Ist auf diesem Geraet ueberhaupt eine Sperre moeglich?
+     *
+     * `BiometricManager.canAuthenticate(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)` gibt
+     * auf einigen Geraeten (besonders API 26-28) faelschlicherweise
+     * `BIOMETRIC_ERROR_NONE_ENROLLED` zurueck, obwohl eine PIN gesetzt ist.
+     * Deshalb zusaetzlich `KeyguardManager.isDeviceSecure()`, das auf allen
+     * API-Stufen zuverlaessig ist.
+     */
+    fun isAvailable(): Boolean {
+        val keyguard = activity.getSystemService(android.app.KeyguardManager::class.java)
+        if (keyguard?.isDeviceSecure == true) return true
+
+        return BiometricManager.from(activity).canAuthenticate(allowedAuthenticators) ==
             BiometricManager.BIOMETRIC_SUCCESS
+    }
 
     /**
      * Zeigt die Systemabfrage. Der Aufruf muss aus einer Activity kommen,

@@ -77,6 +77,10 @@ class EncryptedLibraryStore(
             return LoadResult.Undecryptable(Reason.DAMAGED)
         }
 
+        // Eine leere Datei entsteht, wenn das Schreiben unterbrochen wurde,
+        // bevor etwas geschrieben wurde. Sie ist kein Fehler, sondern
+        // "noch keine Bibliothek".
+        if (bytes.isEmpty()) return LoadResult.Empty
         if (bytes.size < LIBRARY_HEADER_SIZE) return LoadResult.Undecryptable(Reason.TRUNCATED)
 
         val header = bytes.copyOfRange(0, LIBRARY_HEADER_SIZE)
@@ -125,9 +129,13 @@ class EncryptedLibraryStore(
         }
 
         if (!temp.renameTo(file)) {
-            // Manche Dateisysteme ersetzen rename nicht atomar
-            file.writeBytes(payload)
-            temp.delete()
+            // Manche Dateisysteme ersetzen rename nicht atomar. Dann
+            // loeschen und neu benennen - so bleibt nie eine halbe Datei.
+            runCatching { file.delete() }
+            if (!temp.renameTo(file)) {
+                file.writeBytes(payload)
+                temp.delete()
+            }
         }
     }
 

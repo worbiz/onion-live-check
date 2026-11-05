@@ -126,7 +126,14 @@ class SearchViewModel(
             }
 
             _uiState.update { it.copy(phase = SearchPhase.Checking(input, validatingOnly = false)) }
-            val outcome = checker.check(input)
+            val outcome = try {
+                checker.check(input)
+            } catch (t: Throwable) {
+                // Ein nicht behandeltes Fehler darf den Button nicht dauerhaft
+                // sperren - sonst ist die App nach einem Absturz unbenutzbar.
+                _uiState.update { it.copy(phase = SearchPhase.Idle) }
+                return@launch
+            }
             _uiState.update { it.copy(phase = SearchPhase.Done(outcome)) }
         }
     }

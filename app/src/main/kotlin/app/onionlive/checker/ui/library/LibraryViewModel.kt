@@ -101,7 +101,11 @@ class LibraryViewModel(
                 _uiState.update {
                     it.copy(recheckProgress = RecheckProgress(index, eintraege.size, eintrag.address))
                 }
-                repository.recordResult(checker.check(eintrag.address))
+                try {
+                    repository.recordResult(checker.check(eintrag.address))
+                } catch (_: Throwable) {
+                    // Einzelner Fehler darf den Recheck nicht abbrechen.
+                }
             }
 
             _uiState.update { it.copy(recheckProgress = null) }
@@ -114,7 +118,12 @@ class LibraryViewModel(
 
         recheckJob = viewModelScope.launch {
             _uiState.update { it.copy(recheckProgress = RecheckProgress(0, 1, address)) }
-            repository.recordResult(checker.check(address))
+            try {
+                repository.recordResult(checker.check(address))
+            } catch (_: Throwable) {
+                // Fehler wird im Verlauf nicht sichtbar - aber das UI darf nicht
+                // im Zustand "prueft" haengenbleiben.
+            }
             _uiState.update { it.copy(recheckProgress = null) }
         }
     }

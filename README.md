@@ -82,8 +82,35 @@ Release-Artefakte werden über GitHub Releases mit CI-Workflow bereitgestellt
 (siehe `.github/workflows/`), Secrets ausschließlich als GitHub Secrets.
 Ausführliche Anleitung: [`docs/RELEASING.md`](docs/RELEASING.md).
 
-Aktueller Stand: 167 Tests grün, Release-APK 10 MB (arm64), signiert mit
+Aktueller Stand: 177 Tests grün, Release-APK 10 MB (arm64), signiert mit
 v2/v3-Signaturschema.
+
+### Fehler, die im Geraetetest-Durchlauf gefunden und behoben wurden
+
+1. **SOCKS5-Handshake fehlte das `NMETHODS`-Byte.** Die Greeting wurde
+   `VER | METHODS…` statt `VER | NMETHODS | METHODS…` gesendet. Gegen Tor
+   hätte jeder Verbindungsversuch fehlgeschlagen. Der Auth-Test deckte es
+   auf, weil das Mock die fehlerhafte Antwort tolerierte – das Mock ist
+   jetzt strikt.
+2. **CONNECT-Puffer war 2 Byte zu klein.** `ByteArray(5 + n)` statt `7 + n`.
+   Bei einer 62-Zeichen-Onion-Adresse ein `ArrayIndexOutOfBounds` – also
+   Absturz bei jeder echten Prüfung.
+3. **Auth-Antwort um ein Byte versetzt gelesen.** Die Antwort ist
+   `VER | STATUS`, gelesen wurde nur ein Byte. Jede Authentifizierung galt
+   als abgelehnt.
+4. **Die gebundene Adresse blieb im Puffer.** `sendConnect` las nur
+   `VER` und `REP`, die folgenden `BND.ADDR + BND.PORT` blieben stehen und
+   verfälschten die HTTP-Antwort auf derselben Verbindung – ein
+   HTTP-Prüfung, die nie funktioniert hätte.
+5. **`www.` blieb bei Großschreibung stehen.** `normalizeInput` kleinschrieb
+   erst am Ende.
+6. **`activeSource` war keine echte Flow.** Die Schnittstelle gab bei jedem
+   Zugriff eine neue `MutableStateFlow` zurück – die Anzeige hätte nie
+   aktualisiert.
+7. **Doppeltipp startet Tor zweimal.** Der Schutz prüfte `_state`, das erst
+   der Beobachter im nächsten Dispatcher-Durchlauf setzte.
+8. **Einstellungen wirken jetzt wirklich.** Vorher nur Anzeige, jetzt
+   pro Prüfung gelesen und in `ProbeConfig` übernommen.
 
 ---
 

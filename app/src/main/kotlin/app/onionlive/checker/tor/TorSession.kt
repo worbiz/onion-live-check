@@ -6,7 +6,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -42,7 +45,7 @@ interface TorController {
     fun setKeepAlive(enabled: Boolean)
 
     /** Welche Quelle aktuell genutzt wird; null, solange keine aktiv ist. */
-    val activeSource: StateFlow<TorSource?> get() = MutableStateFlow(null)
+    val activeSource: StateFlow<TorSource?>
 }
 
 /**
@@ -58,6 +61,12 @@ class TorSession(
 
     override val state: StateFlow<TorConnectionState> = manager.state
     override val socksPort: StateFlow<Int> = manager.socksPort
+
+    // Die Quelle wird aus dem Zustand abgeleitet: TorSession umschliesst das
+    // eingebettete Tor, es gibt hier keine andere Quelle.
+    override val activeSource: StateFlow<TorSource?> =
+        manager.state.map { if (it == TorConnectionState.Ready) TorSource.EMBEDDED else null }
+            .stateIn(scope, SharingStarted.Eagerly, null)
 
     private var idleJob: Job? = null
 
@@ -119,9 +128,15 @@ class RecordingTorController(
 ) : TorController {
     private val _state = MutableStateFlow(initial)
     private val _port = MutableStateFlow(if (initial == TorConnectionState.Ready) port else 0)
+    private val _source = MutableStateFlow<TorSource?>(if (initial == TorConnectionState.Ready) TorSource.EMBEDDED else null)
 
     override val state: StateFlow<TorConnectionState> = _state.asStateFlow()
     override val socksPort: StateFlow<Int> = _port.asStateFlow()
+    override val activeSource: StateFlow<TorSource?> = _source.asStateFlow()
+
+    fun setSource(next: TorSource?) {
+        _source.value = next
+    }
 
     var ensureReadyCalls: Int = 0
         private set
@@ -133,6 +148,7 @@ class RecordingTorController(
     fun setState(next: TorConnectionState) {
         _state.value = next
         _port.value = if (next == TorConnectionState.Ready) port else 0
+        _source.value = if (next == TorConnectionState.Ready) TorSource.EMBEDDED else null
     }
 
     override suspend fun ensureReady(): Boolean {

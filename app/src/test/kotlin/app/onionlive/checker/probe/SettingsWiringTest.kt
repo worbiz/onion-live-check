@@ -3,6 +3,7 @@ package app.onionlive.checker.probe
 import app.onionlive.checker.data.settings.AppSettings
 import app.onionlive.checker.domain.CheckStatus
 import app.onionlive.checker.tor.RecordingTorController
+import app.onionlive.checker.tor.TorSource
 import app.onionlive.checker.tor.TorController
 import app.onionlive.checker.tor.TorConnectionState
 import kotlinx.coroutines.flow.Flow
@@ -131,6 +132,7 @@ class SettingsWiringTest {
         private val _state = MutableStateFlow(TorConnectionState.Ready)
         override val state = _state
         override val socksPort = MutableStateFlow(port)
+        override val activeSource = MutableStateFlow<TorSource?>(TorSource.EMBEDDED)
         override suspend fun ensureReady(): Boolean = true
         override fun stop() = Unit
         override fun setKeepAlive(enabled: Boolean) = Unit

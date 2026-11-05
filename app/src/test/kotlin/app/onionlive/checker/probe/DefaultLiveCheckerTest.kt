@@ -4,6 +4,7 @@ import app.onionlive.checker.data.settings.AppSettings
 import app.onionlive.checker.domain.CheckStatus
 import app.onionlive.checker.tor.RecordingTorController
 import app.onionlive.checker.tor.TorConnectionState
+import app.onionlive.checker.tor.TorSource
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -62,6 +63,7 @@ class DefaultLiveCheckerTest {
             val torWithPort = object : app.onionlive.checker.tor.TorController {
                 override val state = tor.state
                 override val socksPort = kotlinx.coroutines.flow.MutableStateFlow(server.port)
+                override val activeSource = kotlinx.coroutines.flow.MutableStateFlow<TorSource?>(TorSource.EMBEDDED)
                 override suspend fun ensureReady() = true
                 override fun stop() = Unit
                 override fun setKeepAlive(enabled: Boolean) = Unit

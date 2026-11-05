@@ -209,7 +209,27 @@ class Socks5Client(
         val version = input.readOrThrow()
         if (version != VERSION) throw IOException("Ungueltige SOCKS-Antwortversion 0x%02X".format(version))
 
-        return Reply.of(input.readOrThrow())
+        val reply = Reply.of(input.readOrThrow())
+        input.readOrThrow()                                     // RSV
+
+        // BND.ADDR + BND.PORT lesen und verwerfen, aber nur bei Erfolg:
+        // Tor sendet sie auch bei Fehler, aber wir wollen keine Ausnahme,
+        // falls ein Minimal-Server sie auslaesst.
+        if (reply == Reply.SUCCEEDED) {
+            when (val addressType = input.readOrThrow()) {
+                ADDRESS_TYPE_IPV4 -> repeat(4) { input.readOrThrow() }
+                ADDRESS_TYPE_IPV6 -> repeat(16) { input.readOrThrow() }
+                ADDRESS_TYPE_DOMAIN -> {
+                    val len = input.readOrThrow()
+                    repeat(len) { input.readOrThrow() }
+                }
+
+                else -> throw IOException("Unbekannter Adresstyp 0x%02X".format(addressType))
+            }
+            repeat(2) { input.readOrThrow() }                   // BND.PORT
+        }
+
+        return reply
     }
 
     /** Liest die gebundene Adresse aus der Antwort (wird fuer die Anzeige nicht ausgewertet). */

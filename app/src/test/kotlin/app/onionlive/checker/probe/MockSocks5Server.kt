@@ -170,14 +170,11 @@ class MockSocks5Server(
 
             // Antwort
             // Antwort: VER | REP | RSV | [ATYP | BND.ADDR | BND.PORT]
-            val bound = if (replyCode == 0x00.toByte()) {
-                byteArrayOf(
-                    ADDRESS_IPV4.toByte(), 0, 0, 0, 0,
-                    (targetPort shr 8).toByte(), targetPort.toByte(),
-                )
-            } else {
-                ByteArray(0)
-            }
+            // Tor sendet die vollstaendige Antwort auch bei Fehlern.
+            val bound = byteArrayOf(
+                ADDRESS_IPV4.toByte(), 0, 0, 0, 0,
+                (targetPort shr 8).toByte(), targetPort.toByte(),
+            )
 
             out.write(byteArrayOf(VERSION.toByte(), replyCode, 0x00.toByte()) + bound)
             out.flush()

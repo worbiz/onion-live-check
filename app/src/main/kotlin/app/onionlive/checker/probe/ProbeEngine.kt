@@ -140,6 +140,7 @@ class ProbeEngine(
     ): ProbeOutcome {
         val results = mutableListOf<CheckStatus>()
         var last: ProbeOutcome? = null
+        var lastSuccessful: ProbeOutcome? = null
 
         repeat(maxAttempts.coerceAtLeast(1)) { versuch ->
             val torState = torStateProvider()
@@ -176,7 +177,12 @@ class ProbeEngine(
 
             if (status != CheckStatus.REACHABLE) {
                 results += status
-                last = ProbeOutcome(address, address.host, status, attempts = versuch + 1, elapsedMs = ms(socksResult), detail = "SOCKS_${(socksResult as? Socks5Client.Result.Failed)?.reply?.name ?: "ERROR"}")
+                val detail = when (socksResult) {
+                    is Socks5Client.Result.Failed -> "SOCKS_${socksResult.reply.name}"
+                    is Socks5Client.Result.NoConnection -> socksResult.detail
+                    else -> null
+                }
+                last = ProbeOutcome(address, address.host, status, attempts = versuch + 1, elapsedMs = ms(socksResult), detail = detail)
                 if (versuch < maxAttempts - 1) delay(retryDelayMs)
                 return@repeat
             }
@@ -205,6 +211,7 @@ class ProbeEngine(
                 detail = httpResult.error,
                 externalRedirect = httpResult.externalRedirect,
             )
+            if (finalStatus == CheckStatus.ONLINE) lastSuccessful = last
 
             if (finalStatus == CheckStatus.ONLINE) return@repeat
             if (versuch < maxAttempts - 1) delay(retryDelayMs)
@@ -214,7 +221,15 @@ class ProbeEngine(
         val base = last ?: return ProbeOutcome(address, address.host, combined)
 
         return if (combined != base.status) {
-            base.copy(status = combined, detail = "Widerspruechliche Ergebnisse (${results.joinToString()})")
+            // Bei widerspruechlichen Ergebnissen die letzten brauchbaren
+            // Metadaten behalten (z. B. HTTP 200/Latenz), damit die Anzeige
+            // nicht "0 ms / kein HTTP" zeigt, obwohl erfolgreiche Versuche dabei waren.
+            val meta = lastSuccessful ?: base
+            meta.copy(
+                status = combined,
+                attempts = base.attempts,
+                detail = "Widerspruechliche Ergebnisse (${results.joinToString()})",
+            )
         } else {
             base
         }

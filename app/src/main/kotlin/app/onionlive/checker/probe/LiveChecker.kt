@@ -4,8 +4,10 @@ import app.onionlive.checker.data.settings.AppSettings
 import app.onionlive.checker.domain.CheckStatus
 import app.onionlive.checker.tor.TorConnectionState
 import app.onionlive.checker.tor.TorController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 /**
  * Schnittstelle der Prueflogik fuer die Oberflaeche.
@@ -30,9 +32,9 @@ class DefaultLiveChecker(
     private val settings: Flow<AppSettings>,
 ) : LiveChecker {
 
-    override suspend fun check(input: String): ProbeOutcome {
+    override suspend fun check(input: String): ProbeOutcome = withContext(Dispatchers.IO) {
         if (!tor.ensureReady()) {
-            return ProbeOutcome(
+            return@withContext ProbeOutcome(
                 address = null,
                 rawInput = input.trim(),
                 status = CheckStatus.TOR_UNAVAILABLE,
@@ -42,7 +44,7 @@ class DefaultLiveChecker(
 
         val config = ProbeConfig.from(settings.first())
 
-        return ProbeEngine(config).check(
+        ProbeEngine(config).check(
             input = input,
             socksPort = tor.socksPort.value,
             torStateProvider = { tor.state.value },

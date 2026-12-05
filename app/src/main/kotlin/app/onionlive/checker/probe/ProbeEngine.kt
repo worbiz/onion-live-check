@@ -72,18 +72,72 @@ class ProbeEngine(
     ): ProbeOutcome {
         // --- 1. lokal pruefen: hier geht nichts ins Netz ---
         // Qualifiziert, weil in diesem Paket weitere `Result`-Klassen liegen.
-        val parsed = OnionAddress.parse(input)
+        val trimmed = input.trim()
+        val parsed = OnionAddress.parse(trimmed)
         if (parsed is AddressResult.Invalid) {
             return ProbeOutcome(
                 address = null,
-                rawInput = input.trim(),
+                rawInput = trimmed,
                 status = CheckStatus.INVALID,
                 detail = parsed.reason.name,
             )
         }
         val address = (parsed as AddressResult.Valid).address
 
+        val ports = targetPorts(trimmed)
+
         // --- 2. bis zu maxAttempts versuchen ---
+        val results = mutableListOf<CheckStatus>()
+        var last: ProbeOutcome? = null
+
+        for (port in ports) {
+            val outcome = probeOnPort(address, socksPort, torStateProvider, port)
+            results += outcome.status
+            last = outcome
+
+            if (outcome.status == CheckStatus.ONLINE) return outcome
+
+            // Nur auf Port 80 ausweichen, wenn 443 explizit verweigert wurde
+            // (typisch: Dienst laeuft nur als HTTP). Bei anderen Fehlern nicht
+            // blind auf anderen Port wechseln.
+            val refused = outcome.detail?.contains("SOCKS_CONNECTION_REFUSED") == true
+            val isFallback = port == 443 && ports.contains(80) && refused
+            if (!isFallback) {
+                break
+            }
+        }
+
+        val combined = ErrorTaxonomy.combine(results)
+        val base = last ?: return ProbeOutcome(address, address.host, combined)
+
+        return if (combined != base.status) {
+            base.copy(status = combined, detail = "Widerspruechliche Ergebnisse (${results.joinToString()})")
+        } else {
+            base
+        }
+    }
+
+    /**
+     * Ports, die fuer die Eingabe sinnvoll sind.
+     * - explizites http://  -> nur 80
+     * - explizites https:// -> nur 443
+     * - kein Schema         -> 443, dann Fallback auf 80
+     */
+    private fun targetPorts(input: String): List<Int> {
+        val lower = input.trim().lowercase()
+        return when {
+            lower.startsWith("http://") -> listOf(80)
+            lower.startsWith("https://") -> listOf(443)
+            else -> listOf(443, 80)
+        }
+    }
+
+    private suspend fun probeOnPort(
+        address: OnionAddress,
+        socksPort: Int,
+        torStateProvider: () -> TorConnectionState,
+        targetPort: Int,
+    ): ProbeOutcome {
         val results = mutableListOf<CheckStatus>()
         var last: ProbeOutcome? = null
 
@@ -103,7 +157,7 @@ class ProbeEngine(
             val socksResult = socks.connect(
                 proxyPort = socksPort,
                 host = address.host,
-                port = TARGET_PORT,
+                port = targetPort,
                 // Eigene Credentials je Versuch -> eigener Circuit
                 username = "check-$versuch-${address.publicKeyBase32.take(8)}",
                 password = "isolated",
@@ -122,13 +176,13 @@ class ProbeEngine(
 
             if (status != CheckStatus.REACHABLE) {
                 results += status
-                last = ProbeOutcome(address, address.host, status, attempts = versuch + 1, elapsedMs = ms(socksResult))
+                last = ProbeOutcome(address, address.host, status, attempts = versuch + 1, elapsedMs = ms(socksResult), detail = "SOCKS_${(socksResult as? Socks5Client.Result.Failed)?.reply?.name ?: "ERROR"}")
                 if (versuch < maxAttempts - 1) delay(retryDelayMs)
                 return@repeat
             }
 
             // Verbindung steht -> HTTP/TLS auf derselben Verbindung pruefen
-            val httpResult = probeHttp(socksPort, address)
+            val httpResult = probeHttp(socksPort, address, targetPort)
             val finalStatus = httpResult.toStatus()
             results += finalStatus
 
@@ -166,16 +220,16 @@ class ProbeEngine(
         }
     }
 
-    private fun probeHttp(socksPort: Int, address: OnionAddress): HttpProbe.Result {
+    private fun probeHttp(socksPort: Int, address: OnionAddress, targetPort: Int): HttpProbe.Result {
         return try {
             socks.openConnection(
                 proxyPort = socksPort,
                 host = address.host,
-                port = TARGET_PORT,
+                port = targetPort,
                 username = "http-${address.publicKeyBase32.take(8)}",
                 password = "isolated",
             ).use { socket ->
-                http.probe(socket, address.host, TARGET_PORT)
+                http.probe(socket, address.host, targetPort)
             }
         } catch (e: Socks5Client.SocksFailure) {
             HttpProbe.Result(error = "SOCKS_${e.reply.name}")

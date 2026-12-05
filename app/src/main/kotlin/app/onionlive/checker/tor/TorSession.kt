@@ -84,11 +84,14 @@ class TorSession(
         }
 
         manager.start()
-        val port = socksPort.value
-        if (port <= 0) return false
 
-        restartIdleTimer()
-        return manager.awaitReady()
+        // Bei auto() ist der SOCKS-Port erst bekannt, wenn Tor Listener meldet.
+        // Nicht vorzeitig abbrechen - awaitReady() pollt bis Ready/Failed/Timeout.
+        if (state.value is TorConnectionState.Failed) return false
+
+        val ready = manager.awaitReady()
+        if (ready) restartIdleTimer()
+        ready
     }
 
     @Synchronized

@@ -27,14 +27,14 @@ class AesGcm(
 
     /** Verschluesselt [plaintext]; [aad] wird authentifiziert, aber nicht verschluesselt. */
     fun encrypt(plaintext: ByteArray, aad: ByteArray = ByteArray(0)): ByteArray {
-        val nonce = ByteArray(NONCE_LENGTH).also { random.nextBytes(it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(
-            Cipher.ENCRYPT_MODE,
-            keyProvider.getOrCreateKey(),
-            GCMParameterSpec(TAG_LENGTH_BITS, nonce),
-        )
+        // IV nicht selbst setzen: Android Keystore lehnt caller-provided IVs ab.
+        // Der Provider erzeugt einen sicheren Zufalls-IV; wir lesen ihn danach.
+        cipher.init(Cipher.ENCRYPT_MODE, keyProvider.getOrCreateKey())
         if (aad.isNotEmpty()) cipher.updateAAD(aad)
+
+        val nonce = cipher.iv ?: error("AES-GCM ohne IV")
+        check(nonce.size == NONCE_LENGTH) { "Unerwartete IV-Laenge: ${nonce.size}" }
 
         return nonce + cipher.doFinal(plaintext)
     }

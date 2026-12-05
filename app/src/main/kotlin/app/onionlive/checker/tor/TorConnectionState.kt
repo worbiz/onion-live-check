@@ -19,10 +19,11 @@ sealed interface TorConnectionState {
 
     /**
      * Tor konnte nicht gestartet werden oder ist nicht erreichbar.
-     * [reason] ist bereits fuer die Anzeige aufbereitet und enthaelt keine
-     * sensiblen Daten.
+     * [reason] ist bereits fuer die Anzeige aufbereitet.
+     * [detail] enthaelt eine kurze technische Ursache (Klassenname/Nachricht)
+     * fuer die Diagnose auf dem Geraet; keine Onion-Adressen.
      */
-    data class Failed(val reason: FailureReason) : TorConnectionState
+    data class Failed(val reason: FailureReason, val detail: String? = null) : TorConnectionState
 }
 
 /**

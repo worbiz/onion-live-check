@@ -180,6 +180,15 @@ fun TorStatusBar(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+
+                if (state is TorConnectionState.Failed && state.detail != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = state.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             if (state is TorConnectionState.Failed && onStartClick != null) {

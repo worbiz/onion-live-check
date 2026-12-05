@@ -6,14 +6,12 @@ import io.matthewnelson.kmp.tor.resource.exec.tor.ResourceLoaderTorExec
 import io.matthewnelson.kmp.tor.runtime.Action
 import io.matthewnelson.kmp.tor.runtime.TorRuntime
 import io.matthewnelson.kmp.tor.runtime.core.config.TorOption
-import io.matthewnelson.kmp.tor.runtime.core.net.Port.Ephemeral.Companion.toPortEphemeral
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.net.ServerSocket
 
 /**
  * Verwaltet den Lebenszyklus des eingebetteten Tor-Daemons (Tor 0.4.9.5).
@@ -49,14 +47,16 @@ class TorRuntimeManager(context: Context) {
     /** Startet Tor, falls es nicht laeuft. Blockierend bis der Start abgeschlossen ist. */
     @Synchronized
     fun start(): TorStateSnapshot {
-        runtime?.takeIf { it.state().daemon.isOn }?.let { return it.state().toSnapshot() }
+        runtime?.takeIf { it.state().daemon.isOn }?.let {
+            refreshState()
+            return it.state().toSnapshot()
+        }
 
         return try {
-            val port = freeEphemeralPort()
-            val newRuntime = buildRuntime(port)
+            val newRuntime = buildRuntime()
 
             _state.value = TorConnectionState.Starting
-            _socksPort.value = port
+            _socksPort.value = 0
             runtime = newRuntime
 
             with(Action) { newRuntime.startDaemonSync() }
@@ -64,9 +64,11 @@ class TorRuntimeManager(context: Context) {
 
             newRuntime.state().toSnapshot()
         } catch (t: Throwable) {
-            // Kein Stacktrace in Logs: koennte Pfade oder Adressen enthalten.
-            logDebug("Tor-Start fehlgeschlagen: ${t.javaClass.simpleName}")
-            _state.value = TorConnectionState.Failed(FailureReason.START_FAILED)
+            // Klassenname + kurze Nachricht helfen bei Geraeteproblemen
+            // (z. B. Exec/ABI/SELinux), ohne Onion-Adressen zu enthalten.
+            val detail = "${t.javaClass.simpleName}: ${t.message ?: "(keine Nachricht)"}"
+            Log.w(TAG, "Tor-Start fehlgeschlagen: $detail")
+            _state.value = TorConnectionState.Failed(FailureReason.START_FAILED, detail)
             runtime = null
             _socksPort.value = 0
             TorStateSnapshot(bootstrapped = false, bootstrapPercent = 0, daemonOn = false)
@@ -95,8 +97,9 @@ class TorRuntimeManager(context: Context) {
         if (reached == true) return true
 
         if (_state.value !is TorConnectionState.Failed) {
+            val daemon = runtime?.state()?.daemon
             _state.value = TorConnectionState.Failed(
-                if (runtime?.state()?.daemon?.isOn == false) FailureReason.DAEMON_CRASHED
+                if (daemon?.isOff == true && !daemon.isStarting) FailureReason.DAEMON_CRASHED
                 else FailureReason.BOOTSTRAP_TIMEOUT,
             )
         }
@@ -123,17 +126,28 @@ class TorRuntimeManager(context: Context) {
     private fun refreshState() {
         val current = runtime ?: return
         val s = current.state()
+
+        // Tatsaechlichen SOCKS-Port aus den Listenern lesen (nicht selbst raten).
+        val actualPort = current.listeners().socks.firstOrNull()?.port?.value ?: 0
+        if (actualPort > 0) {
+            _socksPort.value = actualPort
+        }
+
         _state.value = when {
-            s.daemon.isBootstrapped -> TorConnectionState.Ready
+            s.daemon.isBootstrapped && actualPort > 0 -> TorConnectionState.Ready
+            s.daemon.isBootstrapped -> TorConnectionState.Bootstrapping(100)
             s.daemon.bootstrap in 1..<100 -> TorConnectionState.Bootstrapping(s.daemon.bootstrap.toInt())
-            s.daemon.isOff && _state.value !is TorConnectionState.Idle ->
+            // Wichtig: waehrend des Starts ist isOn=false, aber der Daemon ist
+            // NICHT beendet. Nur als abgestuerzt werten, wenn er wirklich aus ist
+            // und nicht mehr startet.
+            s.daemon.isOff && !s.daemon.isStarting && _state.value !is TorConnectionState.Idle ->
                 TorConnectionState.Failed(FailureReason.DAEMON_CRASHED)
 
             else -> _state.value
         }
     }
 
-    private fun buildRuntime(socksPort: Int): TorRuntime {
+    private fun buildRuntime(): TorRuntime {
         val base = File(appContext.cacheDir, WORK_DIR_NAME)
         val workDir = File(base, "work").apply { mkdirs() }
         val cacheDir = File(base, "cache").apply { mkdirs() }
@@ -151,15 +165,15 @@ class TorRuntimeManager(context: Context) {
                 // SafeLogging hat keinen typisierten Kontrakt, ist aber in Tor
                 // standardmaessig "1" (IP-Adressen werden in Logs redigiert).
                 TorOption.SocksPort.configure {
-                    port(socksPort.toPortEphemeral())
+                    // Port nicht selbst raten: Tor/kmp-tor waehlt den echten Port.
+                    // Den tatsaechlichen Port lesen wir spaeter aus listeners().
+                    auto()
                     flagsIsolation { IsolateSOCKSAuth = true }
                 }
             }
         }
     }
 
-    /** Waehlt einen freien Port im ephemeren Bereich. */
-    private fun freeEphemeralPort(): Int = ServerSocket(0).use { it.localPort }
 
     private fun io.matthewnelson.kmp.tor.runtime.TorState.toSnapshot() = TorStateSnapshot(
         bootstrapped = daemon.isBootstrapped,

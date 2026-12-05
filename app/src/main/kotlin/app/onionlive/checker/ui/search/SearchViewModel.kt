@@ -129,10 +129,14 @@ class SearchViewModel(
             val outcome = try {
                 checker.check(input)
             } catch (t: Throwable) {
-                // Ein nicht behandeltes Fehler darf den Button nicht dauerhaft
-                // sperren - sonst ist die App nach einem Absturz unbenutzbar.
-                _uiState.update { it.copy(phase = SearchPhase.Idle) }
-                return@launch
+                // Fehler nicht verschlucken: sichtbar machen, sonst wirkt die App
+                // "tot" (Karte verschwindet einfach). Keine Onion-Adresse loggen.
+                ProbeOutcome(
+                    address = null,
+                    rawInput = input,
+                    status = app.onionlive.checker.domain.CheckStatus.UNKNOWN,
+                    detail = "${t.javaClass.simpleName}: ${t.message ?: "(keine Nachricht)"}",
+                )
             }
             _uiState.update { it.copy(phase = SearchPhase.Done(outcome)) }
         }

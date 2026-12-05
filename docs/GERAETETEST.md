@@ -56,7 +56,7 @@ Gerät kopieren und dort antippen.
 Sobald das Repository veröffentlicht ist, liegen die signierten APKs unter:
 
 ```
-https://github.com/<DEIN-NUTZER>/onion-live-check/releases/latest
+https://github.com/worbiz/onion-live-check/releases/latest
 ```
 
 Diese Adresse ist **erst gültig, wenn das Repository tatsächlich auf GitHub

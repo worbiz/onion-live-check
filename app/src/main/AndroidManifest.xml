@@ -3,10 +3,14 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-      Einzige Berechtigung. Keine Standort-, Kontakt-, Telefon-, Speicher- oder
-      Telefonstate-Berechtigungen. Keine Werbe-ID, keine Android-ID, keine Netzwerkanalyse.
+      Einzige Netzwerk-Berechtigung: INTERNET.
+
+      REQUEST_INSTALL_PACKAGES wird ausschliesslich fuer das signaturgepruefte
+      Selbst-Update benoetigt: Die App laedt die neue APK ueber Tor und uebergibt
+      sie dem System-Installer. Die Installation bestaetigt immer der Nutzer.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".OnionLiveCheckApp"
@@ -34,6 +38,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Tor-Version dieses Builds. Wird vom Selbst-Update gelesen, nachdem die
+          neue APK heruntergeladen wurde ("Diese Version enthaelt Tor x.y.z").
+          Der Wert kommt aus build.gradle.kts (embeddedTorVersion).
+        -->
+        <meta-data
+            android:name="app.onionlive.checker.TOR_VERSION"
+            android:value="${torVersion}" />
 
         <!--
           Erlaubt das Teilen der verschluesselten Exportdatei, ohne dass

@@ -15,6 +15,7 @@ Diese Erklärung ist so kurz wie möglich gehalten, weil die App absichtlich wen
 | Berechtigung | Zweck | Ohne sie |
 |---|---|---|
 | `INTERNET` | Verbindung zum Tor-Netzwerk und zum Hidden Service | Keine Prüfung möglich |
+| `REQUEST_INSTALL_PACKAGES` | Nur für das signaturgeprüfte Selbst-Update: Die App übergibt die geladene APK dem System-Installer. Die Installation bestätigt immer der Nutzer. | Tor-Update muss über die Release-Seite heruntergeladen werden |
 | `POST_NOTIFICATIONS` (optional) | Nur für die bewusst aktivierte Option „Tor dauerhaft aktiv" | Kein Einfluss auf Datenschutz, nur Bedienung |
 
 Es werden **keine** Standort-, Kontakt-, Telefon-, Speicher- oder Geräte-ID-Berechtigungen angefordert.

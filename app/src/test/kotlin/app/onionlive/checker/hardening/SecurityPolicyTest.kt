@@ -59,7 +59,7 @@ class SecurityPolicyTest {
     }
 
     @Test
-    fun `Manifest erlaubt nur INTERNET und keine Backups`() {
+    fun `Manifest erlaubt nur INTERNET, Selbst-Update und keine Backups`() {
         val manifest = File("src/main/AndroidManifest.xml").readText()
 
         assertTrue("usesCleartextTraffic=false fehlt",
@@ -74,9 +74,14 @@ class SecurityPolicyTest {
             .map { it.groupValues[1] }
             .toList()
 
+        // REQUEST_INSTALL_PACKAGES ist ausschliesslich fuer das signaturgepruefte
+        // Selbst-Update noetig; jede weitere Berechtigung waere eine Regression.
         assertEquals(
-            "Es ist genau eine Berechtigung erlaubt: INTERNET",
-            listOf("android.permission.INTERNET"),
+            "Es sind genau INTERNET und REQUEST_INSTALL_PACKAGES erlaubt",
+            listOf(
+                "android.permission.INTERNET",
+                "android.permission.REQUEST_INSTALL_PACKAGES",
+            ),
             permissions,
         )
     }

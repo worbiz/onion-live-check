@@ -10,11 +10,19 @@ import app.onionlive.checker.data.library.LibraryRepository
 import app.onionlive.checker.data.settings.SettingsRepository
 import app.onionlive.checker.probe.DefaultLiveChecker
 import app.onionlive.checker.probe.LiveChecker
+import app.onionlive.checker.probe.TorHttpClient
 import app.onionlive.checker.tor.FallbackTorController
 import app.onionlive.checker.tor.OrbotSocksClient
 import app.onionlive.checker.tor.TorController
 import app.onionlive.checker.tor.TorRuntimeManager
 import app.onionlive.checker.tor.TorSession
+import app.onionlive.checker.update.AndroidTorReleaseSource
+import app.onionlive.checker.update.ApkDownloader
+import app.onionlive.checker.update.ApkVerifier
+import app.onionlive.checker.update.AppReleaseSource
+import app.onionlive.checker.update.OfficialTorReleaseSource
+import app.onionlive.checker.update.TorUpdateChecker
+import app.onionlive.checker.update.UpdateConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -35,6 +43,15 @@ interface AppContainer {
     val exporter: LibraryExporter
     /** Orbot installiert und startbar? */
     val orbotInstalled: Boolean
+
+    /** Prueft, ob es ein neueres Tor in einer neueren App-Version gibt. */
+    val updateChecker: TorUpdateChecker
+
+    /** Laedt die Release-APK ueber Tor und prueft ihre Signatur. */
+    val apkDownloader: ApkDownloader
+
+    /** Nur der Release-Build kann sich selbst ersetzen (gleiche Signatur). */
+    val selfUpdateSupported: Boolean
 
     /** Ersetzt den Inhalt der Bibliothek (Import). */
     suspend fun replaceLibrary(document: LibraryDocument)
@@ -95,6 +112,28 @@ class DefaultAppContainer(
     )
 
     override val exporter: LibraryExporter = LibraryExporter()
+
+    // --- Tor-Update ------------------------------------------------------------
+    // Ein gemeinsamer HTTP-Client: alle Anfragen laufen ueber den lokalen
+    // Tor-SOCKS-Port, nie direkt.
+    private val updateHttpClient = TorHttpClient()
+
+    override val updateChecker: TorUpdateChecker = TorUpdateChecker(
+        tor = tor,
+        androidTor = AndroidTorReleaseSource(updateHttpClient),
+        officialTor = OfficialTorReleaseSource(updateHttpClient),
+        appReleases = AppReleaseSource(updateHttpClient),
+    )
+
+    override val apkDownloader: ApkDownloader = ApkDownloader(
+        client = updateHttpClient,
+        verifier = ApkVerifier(applicationContext),
+        tor = tor,
+        cacheDir = applicationContext.cacheDir,
+    )
+
+    override val selfUpdateSupported: Boolean
+        get() = applicationContext.packageName == UpdateConstants.RELEASE_PACKAGE
 
     override suspend fun replaceLibrary(document: LibraryDocument) {
         library.replaceAll(document)

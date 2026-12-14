@@ -19,8 +19,9 @@ Suchfeld, und statt „Suchen" der Button **„Live Check"**.
 ## Datenschutz auf einen Blick
 
 - **Kein Analytics, keine Crash-Reports, keine Play Services, kein Firebase.**
-- **Eine Berechtigung:** `INTERNET` (plus `POST_NOTIFICATIONS`, nur wenn „Tor dauerhaft aktiv"
-  bewusst aktiviert wird).
+- **Zwei feste Berechtigungen:** `INTERNET` und `REQUEST_INSTALL_PACKAGES` (nur für das
+  signaturgeprüfte Tor-Update; die Installation bestätigt immer der Nutzer). Dazu optional
+  `POST_NOTIFICATIONS`, nur wenn „Tor dauerhaft aktiv" bewusst aktiviert wird.
 - **Keine Cloud-Sicherung:** `allowBackup=false`, `dataExtractionRules` schließen alles aus.
 - **Keine Klartext-Anfragen:** Die App implementiert HTTP selbst über den Tor-SOCKS-Socket.
   `usesCleartextTraffic=false` bleibt scharf — ein versehentlicher Direktzugriff ist strukturell
@@ -32,7 +33,8 @@ Suchfeld, und statt „Suchen" der Button **„Live Check"**.
 - **Tor läuft nur bei Bedarf:** Start beim ersten Check, Stopp nach 5 min Idle.
   Tor-State liegt im `cacheDir` und nur im RAM (`AvoidDiskWrites`).
 
-Details: [`docs/PRIVACY.md`](docs/PRIVACY.md) · Bedrohungsmodell: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md)
+Details: [`docs/PRIVACY.md`](docs/PRIVACY.md) · Bedrohungsmodell: [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) ·
+Tor-Update: [`docs/TOR_UPDATE.md`](docs/TOR_UPDATE.md)
 
 ---
 
@@ -45,6 +47,10 @@ Details: [`docs/PRIVACY.md`](docs/PRIVACY.md) · Bedrohungsmodell: [`docs/THREAT
 - Metadaten je Prüfung: HTTP-Statuscode, Latenz, TLS/Zertifikat, Server-Header, Titel,
   Zeitpunkt, v3-Fingerprint (abgeleiteter Public Key)
 - Lokale, verschlüsselte **Bibliothek** mit Detailansicht, Verlauf und Bulk-Recheck
+- **Tor-Update-Prüfung** über einen eigenen Button: vergleicht das eingebettete Tor mit der
+  neuesten Android-Tor-Version und der offiziellen Tor-Version. Ein Update wird als neue
+  App-Version über Tor geladen, signaturgeprüft (gepinntes Release-Zertifikat) und dem
+  System-Installer übergeben
 - Dark Mode (System / Hell / Dunkel), UI-Sprache Deutsch (Standard) und Englisch
 - Optionaler App-Lock über Biometrie, verschlüsselter Export/Import
 
@@ -82,8 +88,8 @@ Release-Artefakte werden über GitHub Releases mit CI-Workflow bereitgestellt
 (siehe `.github/workflows/`), Secrets ausschließlich als GitHub Secrets.
 Ausführliche Anleitung: [`docs/RELEASING.md`](docs/RELEASING.md).
 
-Aktueller Stand: 177 Tests grün, Release-APK 10 MB (arm64), signiert mit
-v2/v3-Signaturschema.
+Aktueller Stand: 195 Tests grün, Release-APK 10 MB (arm64), signiert mit
+v2/v3-Signaturschema. Enthält die Tor-Update-Prüfung (`docs/TOR_UPDATE.md`).
 
 ### Fehler, die im Geraetetest-Durchlauf gefunden und behoben wurden
 

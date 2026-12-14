@@ -40,7 +40,7 @@
     <string name="privacy_title">Datenschutz</string>
     <string name="privacy_intro">Onion Live Check speichert alles auf deinem Gerät. Es gibt keine Analyse, keine Werbung und keine Konten.</string>
     <string name="privacy_permissions_title">Berechtigungen</string>
-    <string name="privacy_permissions">Die App nutzt genau eine Berechtigung: INTERNET. Sie wird für die Verbindung über Tor benötigt. Es werden keine Daten zu Standort, Kontakten, Telefon oder Geräte-Identität erhoben.</string>
+    <string name="privacy_permissions">Die App nutzt die Berechtigung INTERNET für die Verbindung über Tor. REQUEST_INSTALL_PACKAGES wird ausschließlich für das Tor-Update benötigt: Die App lädt die neue, signaturgeprüfte Version über Tor und übergibt sie dem System-Installer; die Installation bestätigst du immer selbst. Es werden keine Daten zu Standort, Kontakten, Telefon oder Geräte-Identität erhoben.</string>
     <string name="privacy_network_title">Netzwerk</string>
     <string name="privacy_network">Der gesamte Datenverkehr läuft über das Tor-Netzwerk. Geprüfte Onion-Adressen werden nur an Tor übergeben, nie an das lokale DNS. Es gibt keine Autovervollständigung – Eingaben werden nicht an Dritte gesendet.</string>
     <string name="privacy_storage_title">Daten auf dem Gerät</string>

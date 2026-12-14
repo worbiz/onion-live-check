@@ -123,8 +123,16 @@ jobs:
             ### Datenschutz
 
             Siehe `PRIVACY.md` im Repository. Die App sammelt keine Daten,
-            benoetigt nur die Berechtigung INTERNET und verschluesselt ihre
-            Bibliothek mit einem Schluessel aus dem Android Keystore.
+            benötigt `INTERNET` sowie `REQUEST_INSTALL_PACKAGES` (nur für das
+            signaturgeprüfte Tor-Update) und verschlüsselt ihre Bibliothek mit
+            einem Schlüssel aus dem Android Keystore.
+
+            ### Tor-Update
+
+            Die App vergleicht ihr eingebettetes Tor über Tor mit der neuesten
+            Android-Tor-Version. Ein Update wird als neue App-Version über Tor
+            geladen, gegen das gepinnte Release-Zertifikat geprüft und erst dann
+            dem System-Installer übergeben.
 
             ### Hinweis
 

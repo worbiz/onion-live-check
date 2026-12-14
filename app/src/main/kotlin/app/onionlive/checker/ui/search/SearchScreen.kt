@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -85,6 +86,7 @@ fun SearchScreen(
     onOpenLibrary: () -> Unit,
     onSave: (ProbeOutcome) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenUpdate: () -> Unit,
     /** Kopierte Adressen nach kurzer Zeit wieder aus der Zwischenablage entfernen. */
     clipboardAutoClear: Boolean = true,
 ) {
@@ -104,6 +106,15 @@ fun SearchScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
+                    IconButton(
+                        onClick = onOpenUpdate,
+                        modifier = Modifier.semanticsLabel(stringResource(R.string.update_title)),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_tor_update),
+                            contentDescription = stringResource(R.string.update_title),
+                        )
+                    }
                     IconButton(
                         onClick = onOpenSettings,
                         modifier = Modifier.semanticsLabel(stringResource(R.string.settings_title)),

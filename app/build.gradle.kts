@@ -27,6 +27,16 @@ val keystoreProperties = Properties().apply {
 }
 val hasReleaseKeystore = keystoreProperties.getProperty("storeFile") != null
 
+/**
+ * Tor-Version des eingebetteten Daemons.
+ *
+ * Die kmp-tor-Resource-Version kodiert die Tor-Version: 409.5.0 -> 0.4.9.5.
+ * Der Wert steht hier an genau einer Stelle und wird sowohl als BuildConfig-Feld
+ * als auch als Manifest-Meta-Data geschrieben. So kann die Update-Pruefung die
+ * Tor-Version einer heruntergeladenen APK lesen, ohne sie zu starten.
+ */
+val embeddedTorVersion = "0.4.9.5"
+
 android {
     namespace = "app.onionlive.checker"
     compileSdk = 36
@@ -35,11 +45,14 @@ android {
         applicationId = "app.onionlive.checker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
+
+        buildConfigField("String", "TOR_VERSION", "\"$embeddedTorVersion\"")
+        manifestPlaceholders["torVersion"] = embeddedTorVersion
     }
 
     signingConfigs {
@@ -112,6 +125,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     sourceSets.getByName("main") {

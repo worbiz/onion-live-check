@@ -46,6 +46,55 @@
     <string name="tor_source_orbot">Quelle: Orbot</string>
     <string name="tor_start">Erneut versuchen</string>
 
+    <!-- Tor-Update -->
+    <string name="update_title">Tor-Update</string>
+    <string name="update_installed">Eingebettetes Tor</string>
+    <string name="update_latest_android">Neueste Android-Tor-Version</string>
+    <string name="update_official">Offiziell neuestes Tor</string>
+    <string name="update_app_version">App-Version</string>
+    <string name="update_check_action">Nach Update suchen</string>
+    <string name="update_recheck_action">Erneut prüfen</string>
+    <string name="update_idle_hint">Tor ist fester Bestandteil der App. Geprüft wird, ob eine neuere Android-Tor-Version verfügbar ist. Das Update wird als neue App-Version über Tor geladen und signaturgeprüft.</string>
+    <string name="update_checking_tor">Tor wird gestartet…</string>
+    <string name="update_checking_android">Neueste Android-Tor-Version wird geprüft…</string>
+    <string name="update_checking_official">Offizielle Tor-Version wird geprüft…</string>
+    <string name="update_checking_app">App-Veröffentlichungen werden geprüft…</string>
+    <string name="update_up_to_date_title">Tor ist aktuell</string>
+    <string name="update_up_to_date_text">Für Android ist keine neuere Tor-Version verfügbar.</string>
+    <string name="update_waiting_title">Update noch nicht verfügbar</string>
+    <string name="update_waiting_text">Tor %1$s ist verfügbar, es gibt aber noch keine neuere App-Version, die es enthält. Sobald das Release erscheint, kannst du hier aktualisieren.</string>
+    <string name="update_available_title">Tor-Update verfügbar</string>
+    <string name="update_available_text">Tor %1$s ist verfügbar (installiert: %2$s). Das Update wird als neue App-Version über Tor geladen.</string>
+    <string name="update_new_app">Neue App-Version: %1$s</string>
+    <string name="update_download_action">Update laden</string>
+    <string name="update_downloading">Update wird geladen…</string>
+    <string name="update_downloading_progress">%1$s von %2$s</string>
+    <string name="update_ready_text">Neue App-Version %1$s enthält Tor %2$s.</string>
+    <string name="update_ready_text_unknown_tor">Neue App-Version %1$s ist bereit zur Installation.</string>
+    <string name="update_install_action">Installieren</string>
+    <string name="update_install_permission">Bitte erlaube Onion Live Check die Installation von Apps und tippe erneut auf „Installieren“.</string>
+    <string name="update_install_started">Der System-Installer wurde geöffnet. Bestätige dort die Installation.</string>
+    <string name="update_install_failed">Installation konnte nicht gestartet werden: %1$s</string>
+    <string name="update_failed_title">Update-Prüfung fehlgeschlagen</string>
+    <string name="update_failed_tor">Tor ist nicht bereit: %1$s</string>
+    <string name="update_failed_network">Die Versionsangaben konnten nicht über Tor geladen werden.</string>
+    <string name="update_failed_metadata">Die Tor-Version konnte nicht ermittelt werden.</string>
+    <string name="update_failed_verify">Die heruntergeladene Datei ist ungültig: %1$s</string>
+    <string name="update_release_page">Release-Seite öffnen</string>
+    <string name="update_note_security">Die APK wird nur über Tor geladen und muss mit demselben Schlüssel signiert sein wie die installierte App. Ohne passende Signatur wird nichts installiert.</string>
+    <string name="update_tor_not_newer">Achtung: Diese Version enthält Tor %1$s – also keinen neueren Tor-Stand.</string>
+    <string name="update_verified_cert">Signatur geprüft</string>
+    <string name="update_unknown">unbekannt</string>
+    <string name="update_official_line">Offiziell neuestes Tor: %1$s</string>
+    <string name="update_debug_hint">Dies ist ein Debug-Build. Das Selbst-Update installiert nur Release-Builds; nutze in diesem Fall die Release-Seite.</string>
+    <string name="update_download_failed">Download fehlgeschlagen: %1$s</string>
+    <string name="update_verify_failed">Prüfung fehlgeschlagen: %1$s</string>
+    <string name="update_download_again">Erneut laden</string>
+    <string name="update_check_failed_generic">Die Update-Prüfung ist fehlgeschlagen.</string>
+    <string name="update_progress_unknown">%1$s geladen</string>
+    <string name="update_open_release_hint">Falls der Download in der App nicht möglich ist, lässt sich die neue Version auf der Release-Seite herunterladen.</string>
+    <string name="update_install_debug">Debug-Build: Selbst-Installation ist deaktiviert.</string>
+
     <!-- Prüfung läuft -->
     <string name="checking_title">Prüfung läuft</string>
     <string name="checking_hint">Die erste Verbindung muss Tor erst starten. Das kann eine Minute dauern.</string>

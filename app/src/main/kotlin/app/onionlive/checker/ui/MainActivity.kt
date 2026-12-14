@@ -1,8 +1,10 @@
 package app.onionlive.checker.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,10 +51,14 @@ import app.onionlive.checker.ui.search.SearchViewModel
 import app.onionlive.checker.ui.settings.SettingsScreen
 import app.onionlive.checker.ui.theme.OnionLiveCheckTheme
 import app.onionlive.checker.ui.theme.ThemeMode
+import app.onionlive.checker.ui.update.InstallRequest
+import app.onionlive.checker.ui.update.TorUpdateScreen
+import app.onionlive.checker.ui.update.UpdateViewModel
+import app.onionlive.checker.update.UpdateConstants
 import kotlinx.coroutines.launch
 import java.io.File
 
-private enum class Destination { SEARCH, LIBRARY, LIBRARY_DETAIL, DETAILS, SETTINGS, PRIVACY }
+private enum class Destination { SEARCH, LIBRARY, LIBRARY_DETAIL, DETAILS, SETTINGS, PRIVACY, UPDATE }
 
 /**
  * Wurzel der Oberflaeche.
@@ -159,6 +165,17 @@ private fun AppRoot(
                 initializer { LibraryViewModel(container.library, container.checker) }
             },
         )
+        val updateViewModel: UpdateViewModel = viewModel(
+            factory = viewModelFactory {
+                initializer {
+                    UpdateViewModel(
+                        checker = container.updateChecker,
+                        downloader = container.apkDownloader,
+                        selfUpdateSupported = container.selfUpdateSupported,
+                    )
+                }
+            },
+        )
         val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
 
         when (destination) {
@@ -173,6 +190,7 @@ private fun AppRoot(
                 onOpenLibrary = { destination = Destination.LIBRARY },
                 onSave = libraryViewModel::save,
                 onOpenSettings = { destination = Destination.SETTINGS },
+                onOpenUpdate = { destination = Destination.UPDATE },
             )
 
             Destination.LIBRARY -> LibraryScreen(
@@ -249,6 +267,13 @@ private fun AppRoot(
             )
 
             Destination.PRIVACY -> PrivacyScreen(onBack = { destination = Destination.SETTINGS })
+
+            Destination.UPDATE -> TorUpdateScreen(
+                viewModel = updateViewModel,
+                onBack = { destination = Destination.SEARCH },
+                onInstall = { datei -> installApk(context, datei) },
+                onOpenReleasePage = { openUrl(context, UpdateConstants.RELEASE_PAGE) },
+            )
         }
     }
 }
@@ -288,5 +313,60 @@ private fun shareFile(context: android.content.Context, file: File, chooserTitle
     }
     runCatching {
         context.startActivity(Intent.createChooser(intent, chooserTitle))
+    }
+}
+
+/**
+ * Uebergibt eine geprüfte APK dem System-Installer.
+ *
+ * Die App prueft Paketname, Versionscode und Signatur bereits selbst
+ * ([app.onionlive.checker.update.ApkVerifier]). Android prueft die Signatur
+ * anschliessend noch einmal - die Installation bestaetigt immer der Nutzer.
+ */
+private fun installApk(context: Context, file: File): InstallRequest {
+    if (context.packageName != UpdateConstants.RELEASE_PACKAGE) {
+        return InstallRequest.Failed(context.getString(R.string.update_install_debug))
+    }
+    if (!file.isFile) {
+        return InstallRequest.Failed(context.getString(R.string.update_check_failed_generic))
+    }
+
+    val manager = context.packageManager
+    if (!manager.canRequestPackageInstalls()) {
+        // Android 8+: Der Nutzer muss die Installation aus dieser App einmalig
+        // erlauben. Wir oeffnen direkt die passende Systemeinstellung.
+        val settings = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}"),
+        )
+        return try {
+            context.startActivity(settings)
+            InstallRequest.PermissionRequired
+        } catch (t: Throwable) {
+            InstallRequest.Failed(t.javaClass.simpleName)
+        }
+    }
+
+    return try {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file,
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(intent)
+        InstallRequest.Launched
+    } catch (t: Throwable) {
+        InstallRequest.Failed(t.javaClass.simpleName)
+    }
+}
+
+/** Oeffnet eine Adresse im Browser - nur fuer die Release-Seite gedacht. */
+private fun openUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 }

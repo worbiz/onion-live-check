@@ -2,7 +2,7 @@
 
 Ausführlicher Prüfplan für die Installation auf einem echten Android-Gerät.
 
-**Version:** 0.1.0 · **Paketname:** `app.onionlive.checker` · **Stand:** 14.10.2026
+**Version:** 0.2.0 · **Paketname:** `app.onionlive.checker` · **Stand:** 14.12.2026
 
 ---
 
@@ -29,9 +29,9 @@ oder Orbot die Verbindung aufgebaut hat. Ein Testpunkt prüft das ausdrücklich.
 Die APKs liegen auf dem Rechner, an dem die App entwickelt wurde:
 
 ```
-~/Downloads/onion-live-check/onion-live-check-0.1.0-arm64-v8a.apk
-~/Downloads/onion-live-check/onion-live-check-0.1.0-armeabi-v7a.apk
-~/Downloads/onion-live-check/onion-live-check-0.1.0-universal.apk
+~/Downloads/onion-live-check/app-arm64-v8a-release.apk
+~/Downloads/onion-live-check/app-armeabi-v7a-release.apk
+~/Downloads/onion-live-check/app-universal-release.apk
 ```
 
 **Welche Datei?**
@@ -53,23 +53,21 @@ Gerät kopieren und dort antippen.
 
 ### Option B: GitHub Release
 
-Sobald das Repository veröffentlicht ist, liegen die signierten APKs unter:
+Die signierten APKs liegen unter:
 
 ```
 https://github.com/worbiz/onion-live-check/releases/latest
 ```
 
-Diese Adresse ist **erst gültig, wenn das Repository tatsächlich auf GitHub
-liegt.** Bisher ist es nur lokal committet. Das Hochladen ist in
-`docs/RELEASING.md` beschrieben; die Zugangsdaten für den Signierschlüssel
-liegen als GitHub Secrets vor.
+Das Hochladen ist in `docs/RELEASING.md` beschrieben; die Zugangsdaten für den
+Signierschlüssel liegen als GitHub Secrets vor.
 
 ---
 
 ## 2. Installation
 
 ```bash
-adb install -r ~/Downloads/onion-live-check/onion-live-check-0.1.0-arm64-v8a.apk
+adb install -r ~/Downloads/onion-live-check/app-arm64-v8a-release.apk
 ```
 
 Alternativ auf dem Gerät: Datei antippen, „Installieren" wählen. Beim ersten
@@ -82,11 +80,11 @@ Meldung über fehlende Berechtigungen.
 **Nach der Installation prüfen:**
 
 ```bash
-adb shell pm list permissions -g | grep INTERNET   # erwartet: INTERNET
+adb shell pm list permissions -g | grep -E "INTERNET|REQUEST_INSTALL"
 adb shell dumpsys package app.onionlive.checker | grep -i backup
 ```
 
-Erwartet: `INTERNET` vorhanden, `allowBackup=false`, `flags` ohne `DEBUGGABLE`
+Erwartet: `INTERNET` und `REQUEST_INSTALL_PACKAGES` vorhanden, `allowBackup=false`, `flags` ohne `DEBUGGABLE`
 im Release-Build.
 
 ---
@@ -263,16 +261,35 @@ dürfen im Klartext auftauchen.
 | 11.4 | Kein VPN, keine Proxy-Einstellung | Funktioniert |
 | 11.5 | App beenden, neu starten | Kein Zombie-Tor-Prozess |
 
-### 3.12 Datenschutz-Gegenprobe
+### 3.12 Tor-Update ⚠
+
+Voraussetzung: Internetzugang; der Test dauert inkl. Tor-Bootstrap 1–3 Minuten.
+
+| # | Prüfung | Erwartet |
+|---|---|---|
+| 12.1 | Zwiebel-Symbol in der Startleiste antippen | Bildschirm „Tor-Update" zeigt eingebettetes Tor `0.4.9.5` und App-Version `0.2.0` |
+| 12.2 | „Nach Update suchen" | Tor startet; danach „Tor ist aktuell", zusätzlich „Offiziell neuestes Tor" (derzeit `0.4.9.18`) |
+| 12.3 | Flugmodus an, „Erneut prüfen" | Fehlerkarte, keine Installation; „Release-Seite öffnen" bleibt bedienbar |
+| 12.4 | „Release-Seite öffnen" | Browser zeigt die GitHub-Release-Seite |
+| 12.5 | Bei verfügbarem Update „Update laden" | Fortschritt; danach „Signatur geprüft" und „Installieren" |
+| 12.6 | „Installieren" ohne erteilte Berechtigung | Systemeinstellung „Unbekannte Apps installieren" öffnet sich; nach Erlauben und erneutem Tippen erscheint der System-Installer |
+| 12.7 | Installer bestätigen | App startet in der neuen Version; Tor-Version in den Einstellungen/Update-Bildschirm prüfen |
+
+Hinweis: 12.5–12.7 setzen voraus, dass ein Release mit einer neueren
+kmp-tor-Version existiert. Solange Android-Tor `0.4.9.5` die neueste
+verfügbare Version ist, endet die Prüfung korrekt bei 12.2.
+
+### 3.13 Datenschutz-Gegenprobe
 
 ```bash
 adb shell dumpsys package app.onionlive.checker | grep -A 5 "requested permissions"
 ```
 
-**Erwartet:** Genau `INTERNET` (plus automatisch vergebene
-`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, die Android selbst ergänzt).
-Bei aktivierter Keep-alive-Option kommen `FOREGROUND_SERVICE*` und
-`POST_NOTIFICATIONS` hinzu.
+**Erwartet:** `INTERNET` und `REQUEST_INSTALL_PACKAGES` (plus automatisch
+vergebene `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, die Android selbst
+ergänzt). `REQUEST_INSTALL_PACKAGES` wird ausschließlich für das
+signaturgeprüfte Tor-Update benötigt. Bei aktivierter Keep-alive-Option kommen
+`FOREGROUND_SERVICE*` und `POST_NOTIFICATIONS` hinzu.
 
 Weitere Gegenproben:
 

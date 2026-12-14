@@ -62,7 +62,9 @@ Dienst und wertet SOCKS-Antwort, TLS-Ergebnis und HTTP-Status aus.
 
 ## 6. Prüfpflicht vor jedem Release
 
-- [ ] `INTERNET` ist die einzige Berechtigung (ggf. `POST_NOTIFICATIONS` bei aktivem Keep-alive)
+- [ ] `INTERNET` und `REQUEST_INSTALL_PACKAGES` sind die einzigen festen Berechtigungen
+      (`REQUEST_INSTALL_PACKAGES` ausschließlich für das signaturgeprüfte Selbst-Update;
+      ggf. `POST_NOTIFICATIONS` bei aktivem Keep-alive)
 - [ ] Kein Analytics-/Crash-Reporting-SDK in der Abhängigkeitsliste
 - [ ] `allowBackup=false`, `dataExtractionRules` schließt alles aus
 - [ ] `FLAG_SECURE` in allen Screens

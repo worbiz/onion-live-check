@@ -52,8 +52,9 @@ class TorHttpClient(
         headers: Map<String, String> = emptyMap(),
         maxRedirects: Int = 5,
         maxBodyBytes: Int = MAX_METADATA_BYTES,
+        allowedHosts: Set<String>? = null,
     ): Response {
-        var current = validate(url)
+        var current = validate(url, allowedHosts)
         var hops = 0
 
         while (true) {
@@ -63,7 +64,7 @@ class TorHttpClient(
                 val location = response.headers["location"]
                     ?: throw HttpException("Weiterleitung ohne Ziel")
                 if (hops++ >= maxRedirects) throw HttpException("Zu viele Weiterleitungen")
-                current = validate(current.resolve(location).toString())
+                current = validate(current.resolve(location).toString(), allowedHosts)
                 continue
             }
 

@@ -42,4 +42,13 @@ enum class FailureReason {
 
     /** Tor-Prozess ist unerwartet beendet. */
     DAEMON_CRASHED,
+
+    /** Bridges sind aktiv, aber die Konfiguration ist ungueltig. */
+    BRIDGE_CONFIG,
+
+    /** Die Entry-Guard-Auswahl ist ungueltig. */
+    GUARD_CONFIG,
+
+    /** Das PT-Binary fehlt fuer diese Geraete-ABI (z. B. x86-Emulator). */
+    PT_MISSING,
 }

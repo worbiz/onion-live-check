@@ -28,6 +28,8 @@ Es findet **keine** Werbe-ID-, Android-ID- oder Account-Anmeldung statt.
 | Eingegebene `.onion`-Adresse | Prüfung | Arbeitsspeicher | Wird beim Verlassen der Ansicht bzw. beim Hintergrundgehen verworfen |
 | Prüfergebnis (Status, Code, Latenz, TLS, Titel, Server, Zeitpunkt) | Anzeige | Arbeitsspeicher; bei „Speichern" verschlüsselt | Bis zum Löschen durch den Nutzer |
 | Bibliothekseinträge | Sammlung gespeicherter Dienste | App-interner Speicher, **AES-256-GCM-verschlüsselt** (Android Keystore) | Bis zum Löschen durch den Nutzer |
+| Bridge-Konfiguration (obfs4/Snowflake) | Zensurumgehung für eingebettetes Tor | App-interner Speicher, **AES-256-GCM-verschlüsselt** (eigener Keystore-Alias) | Bis zum Löschen durch den Nutzer |
+| Entry-Guard-Auswahl (Auto/Land/Fingerprint) | Tor-Verbindungsaufbau | App-interner Speicher (Einstellungen) | Bis zum Ändern/Zurücksetzen |
 | Tor-Zustand (Circuits, Guards, Bootstrap) | Tor-Betrieb | `cacheDir` des Apps, überwiegend nur im RAM (`AvoidDiskWrites`) | Wird von Android oder beim Beenden räumbar |
 | Einstellungen (Theme, Zeitlimits, App-Lock) | Bedienung | App-interner Speicher, unverschlüsselt | Bis zum Zurücksetzen |
 
@@ -37,6 +39,9 @@ Es findet **keine** Werbe-ID-, Android-ID- oder Account-Anmeldung statt.
 - **Nur der Tor-Verkehr.** Jede Prüfung erzeugt ausschließlich Tor-Kryptographie: Guard → Middle →
   Rendezvous-Punkt → Hidden Service. Der Inhalt dieser Verbindung ist für einen Beobachter zwischen
   Client und Dienst nicht lesbar.
+- **Moat-Bridge-Abruf (optional).** Beim manuellen Laden von Built-in-Bridges kontaktiert die App
+  direkt `bridges.torproject.org` per HTTPS (nicht über Tor). Dabei ist die eigene IP-Adresse für
+  das Tor-Projekt sichtbar. Es werden keine Bridge-Zeilen oder Nutzerdaten hochgeladen.
 - **Keine Suchvorschläge.** Die App hat bewusst **keine** Autovervollständigung, da dabei
   eingegebene Adressen an Dritte preisgegeben würden.
 

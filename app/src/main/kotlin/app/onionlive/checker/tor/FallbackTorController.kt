@@ -113,6 +113,14 @@ class FallbackTorController(
         embedded.setKeepAlive(enabled)
     }
 
+    override fun acquireUse() {
+        embedded.acquireUse()
+    }
+
+    override fun releaseUse() {
+        embedded.releaseUse()
+    }
+
     override fun stop() {
         embeddedWatcher?.cancel()
         embeddedWatcher = null

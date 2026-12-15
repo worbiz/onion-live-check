@@ -123,6 +123,15 @@ fun TorStatusBar(
 
             app.onionlive.checker.tor.FailureReason.DAEMON_CRASHED ->
                 Triple(Icons.Filled.Error, R.string.tor_status_crashed, null)
+
+            app.onionlive.checker.tor.FailureReason.BRIDGE_CONFIG ->
+                Triple(Icons.Filled.Error, R.string.tor_status_bridge_config, null)
+
+            app.onionlive.checker.tor.FailureReason.GUARD_CONFIG ->
+                Triple(Icons.Filled.Error, R.string.tor_status_guard_config, null)
+
+            app.onionlive.checker.tor.FailureReason.PT_MISSING ->
+                Triple(Icons.Filled.Error, R.string.tor_status_pt_missing, null)
         }
     }
 

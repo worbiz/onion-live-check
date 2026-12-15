@@ -29,6 +29,7 @@ class AndroidTorReleaseSource(
             proxyPort = proxyPort,
             url = UpdateConstants.ANDROID_TOR_METADATA,
             maxBodyBytes = 512 * 1024,
+            allowedHosts = UpdateConstants.MAVEN_HOSTS,
         )
         if (response.status != 200) throw IOException("HTTP ${response.status}")
 
@@ -48,6 +49,7 @@ class OfficialTorReleaseSource(
             proxyPort = proxyPort,
             url = UpdateConstants.TOR_DIST,
             maxBodyBytes = 2 * 1024 * 1024,
+            allowedHosts = UpdateConstants.TOR_DIST_HOSTS,
         )
         if (response.status != 200) throw IOException("HTTP ${response.status}")
 
@@ -73,6 +75,7 @@ class AppReleaseSource(
             proxyPort = proxyPort,
             url = UpdateConstants.GITHUB_LATEST_RELEASE,
             maxBodyBytes = 2 * 1024 * 1024,
+            allowedHosts = UpdateConstants.GITHUB_RELEASE_HOSTS,
         )
         if (response.status != 200) throw IOException("HTTP ${response.status}")
 

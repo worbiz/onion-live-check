@@ -51,6 +51,10 @@ Tor-Update: [`docs/TOR_UPDATE.md`](docs/TOR_UPDATE.md)
   neuesten Android-Tor-Version und der offiziellen Tor-Version. Ein Update wird als neue
   App-Version über Tor geladen, signaturgeprüft (gepinntes Release-Zertifikat) und dem
   System-Installer übergeben
+- **Bridges (obfs4/Snowflake)** für das eingebettete Tor über mitgeliefertes `lyrebird`;
+  Bridge-Zeilen manuell oder per Moat-Abruf (direkt HTTPS zum Tor-Projekt) laden
+- **Entry-Guard-Auswahl** (automatisch/Land/Fingerprint, optional strikt) für das
+  eingebettete Tor; bei aktiven Bridges ignoriert Tor die Guard-Auswahl
 - Dark Mode (System / Hell / Dunkel), UI-Sprache Deutsch (Standard) und Englisch
 - Optionaler App-Lock über Biometrie, verschlüsselter Export/Import
 

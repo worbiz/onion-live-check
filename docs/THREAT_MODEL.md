@@ -54,10 +54,12 @@ Dienst und wertet SOCKS-Antwort, TLS-Ergebnis und HTTP-Status aus.
 
 | Risiko | Bewertung | Umgang |
 |---|---|---|
-| Tor kann in zensierten Netzen nicht bootstrappen (keine Pluggable Transports im Build) | hoch in betroffenen Regionen | Umgesetzt (M7): automatischer Ausweichweg auf Orbot-SOCKS, sichtbar in der Statusleiste, umschaltbar in den Einstellungen |
+| Tor kann in zensierten Netzen nicht bootstrappen | hoch in betroffenen Regionen | Eingebettetes Tor unterstützt obfs4/Snowflake über gebündeltes lyrebird; Moat-/manuelle Bridge-Konfiguration in den Einstellungen. Orbot bleibt Ausweichweg. |
+| Bridge-Zeilen/Guard-Auswahl kompromittieren Privatsphäre bei falscher Nutzung | mittel | Bridge-Zeilen verschlüsselt gespeichert, niemals geloggt; Guard-Einstellungen mit Warnhinweis; bei aktiven Bridges ignoriert Tor Guard-Optionen. |
+| Moat-Abruf verrät IP gegenüber Tor-Projekt | mittel | Nur auf explizite Nutzeraktion, direkter HTTPS-Abruf ohne Bridge-/Nutzerdaten; manueller Import als Alternative. |
 | Onion-Service antwortet sporadisch | normal | Retries; widersprüchliche Ergebnisse → `UNSTABLE`, keine Falschmeldung |
 | Falsch-negative Prüfung durch Circuit-Problem | mittel | mehrere Circuits, Status `UNSTABLE`, Hinweis im UI |
-| Fehlende Bridges im gebündelten Tor | mittel | dokumentiert; Brücken wären über Orbot nutzbar |
+| API-Drift in kmp-tor (Raw-Optionen) | mittel | `TorRawSettings` kapselt Reflection; bei Fehler kontrollierter Abbruch mit sicherem Grund, keine stille Fehlkonfiguration. |
 | Screen-Recording über externe Geräte (HDMI etc.) | gering | außerhalb der Kontrolle der App |
 
 ## 6. Prüfpflicht vor jedem Release

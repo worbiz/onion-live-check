@@ -42,10 +42,15 @@ data class TorVersion(
          */
         fun fromKmpTorResource(raw: String): TorVersion? {
             val parts = raw.trim().split('.')
-            if (parts.size < 2) return null
+            if (parts.size != 3) return null
+            if (parts.any { part -> part.isEmpty() || part.any { !it.isDigit() } }) return null
 
             val series = parts[0].toIntOrNull() ?: return null
             val patch = parts[1].toIntOrNull() ?: return null
+            val build = parts[2].toIntOrNull() ?: return null
+            // Nur stabile Releases (z. B. 409.5.0). Suffixe wie -alpha wurden
+            // oben schon abgewiesen; unbekannte Build-Nummern ebenfalls.
+            if (build != 0) return null
             if (series < 100) return null
 
             return TorVersion(major = 0, minor = series / 100, micro = series % 100, patch = patch)

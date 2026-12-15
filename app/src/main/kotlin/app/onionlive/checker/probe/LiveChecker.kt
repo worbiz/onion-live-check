@@ -33,22 +33,27 @@ class DefaultLiveChecker(
 ) : LiveChecker {
 
     override suspend fun check(input: String): ProbeOutcome = withContext(Dispatchers.IO) {
-        if (!tor.ensureReady()) {
-            return@withContext ProbeOutcome(
-                address = null,
-                rawInput = input.trim(),
-                status = CheckStatus.TOR_UNAVAILABLE,
-                detail = tor.state.value.reasonName(),
+        tor.acquireUse()
+        try {
+            if (!tor.ensureReady()) {
+                return@withContext ProbeOutcome(
+                    address = null,
+                    rawInput = input.trim(),
+                    status = CheckStatus.TOR_UNAVAILABLE,
+                    detail = tor.state.value.reasonName(),
+                )
+            }
+
+            val config = ProbeConfig.from(settings.first())
+
+            ProbeEngine(config).check(
+                input = input,
+                socksPort = tor.socksPort.value,
+                torStateProvider = { tor.state.value },
             )
+        } finally {
+            tor.releaseUse()
         }
-
-        val config = ProbeConfig.from(settings.first())
-
-        ProbeEngine(config).check(
-            input = input,
-            socksPort = tor.socksPort.value,
-            torStateProvider = { tor.state.value },
-        )
     }
 }
 

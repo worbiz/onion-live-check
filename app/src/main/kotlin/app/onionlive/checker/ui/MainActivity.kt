@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,6 +50,7 @@ import app.onionlive.checker.ui.result.ResultScreen
 import app.onionlive.checker.ui.search.SearchScreen
 import app.onionlive.checker.ui.search.SearchViewModel
 import app.onionlive.checker.ui.settings.SettingsScreen
+import app.onionlive.checker.ui.settings.TorConnectionSettingsScreen
 import app.onionlive.checker.ui.theme.OnionLiveCheckTheme
 import app.onionlive.checker.ui.theme.ThemeMode
 import app.onionlive.checker.ui.update.InstallRequest
@@ -58,7 +60,7 @@ import app.onionlive.checker.update.UpdateConstants
 import kotlinx.coroutines.launch
 import java.io.File
 
-private enum class Destination { SEARCH, LIBRARY, LIBRARY_DETAIL, DETAILS, SETTINGS, PRIVACY, UPDATE }
+private enum class Destination { SEARCH, LIBRARY, LIBRARY_DETAIL, DETAILS, SETTINGS, PRIVACY, TOR_CONNECTION, UPDATE }
 
 /**
  * Wurzel der Oberflaeche.
@@ -101,12 +103,26 @@ private fun AppRoot(
         .collectAsStateWithLifecycle(initialValue = app.onionlive.checker.data.settings.AppSettings())
     val torState by container.tor.state.collectAsStateWithLifecycle()
     val torSource by container.tor.activeSource.collectAsStateWithLifecycle()
+    val bridgeState by container.bridges.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
 
     var destination by remember { mutableStateOf(Destination.SEARCH) }
     var details by remember { mutableStateOf<ProbeOutcome?>(null) }
     var libraryEntryAddress by remember { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = destination != Destination.SEARCH) {
+        destination = when (destination) {
+            Destination.LIBRARY_DETAIL -> Destination.LIBRARY
+            Destination.DETAILS -> Destination.SEARCH
+            Destination.SETTINGS -> Destination.SEARCH
+            Destination.PRIVACY -> Destination.SETTINGS
+            Destination.TOR_CONNECTION -> Destination.SETTINGS
+            Destination.UPDATE -> Destination.SEARCH
+            Destination.LIBRARY -> Destination.SEARCH
+            Destination.SEARCH -> Destination.SEARCH
+        }
+    }
 
     // --- Einstellungen auf den Tor-Lebenszyklus anwenden -----------------------
     LaunchedEffect(settings.torKeepAlive) {
@@ -210,7 +226,9 @@ private fun AppRoot(
                     .firstOrNull { it.address == libraryEntryAddress }
 
                 if (eintrag == null) {
-                    destination = Destination.LIBRARY
+                    LaunchedEffect(libraryEntryAddress, libraryState.visibleEntries) {
+                        destination = Destination.LIBRARY
+                    }
                 } else {
                     LibraryDetailScreen(
                         entry = eintrag,
@@ -225,19 +243,28 @@ private fun AppRoot(
                 }
             }
 
-            Destination.DETAILS -> ResultScreen(
-                outcome = details ?: run { destination = Destination.SEARCH; return@OnionLiveCheckTheme },
-                onBack = { destination = Destination.SEARCH },
-            )
+            Destination.DETAILS -> {
+                val outcome = details
+                if (outcome == null) {
+                    LaunchedEffect(Unit) { destination = Destination.SEARCH }
+                } else {
+                    ResultScreen(
+                        outcome = outcome,
+                        onBack = { destination = Destination.SEARCH },
+                    )
+                }
+            }
 
             Destination.SETTINGS -> SettingsScreen(
                 settings = settings,
                 settingsRepository = container.settings,
                 libraryRepository = container.library,
+                bridgeState = bridgeState,
                 lockAvailable = appLock.isAvailable(),
                 orbotInstalled = container.orbotInstalled,
                 onBack = { destination = Destination.SEARCH },
                 onOpenPrivacy = { destination = Destination.PRIVACY },
+                onOpenTorConnection = { destination = Destination.TOR_CONNECTION },
                 onExport = { passphrase ->
                     val ziel = exportFile(context.cacheDir)
                     when (val ergebnis = container.exporter.export(ziel, container.library.snapshot(), passphrase)) {
@@ -267,6 +294,16 @@ private fun AppRoot(
             )
 
             Destination.PRIVACY -> PrivacyScreen(onBack = { destination = Destination.SETTINGS })
+
+            Destination.TOR_CONNECTION -> TorConnectionSettingsScreen(
+                settings = settings,
+                bridgeState = bridgeState,
+                bridgeRepository = container.bridges,
+                settingsRepository = container.settings,
+                bridgeSource = container.bridgeSource,
+                onBack = { destination = Destination.SETTINGS },
+                onConfigChanged = { container.tor.stop() },
+            )
 
             Destination.UPDATE -> TorUpdateScreen(
                 viewModel = updateViewModel,

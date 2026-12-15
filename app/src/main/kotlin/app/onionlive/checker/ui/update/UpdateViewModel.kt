@@ -104,19 +104,27 @@ class UpdateViewModel(
         }
 
         viewModelScope.launch {
-            val result = downloader.download(status.release) { read, total ->
-                _uiState.update { current ->
-                    if (current.download !is DownloadPhase.Running) {
-                        current
-                    } else {
-                        current.copy(
-                            download = DownloadPhase.Running(
-                                bytesRead = read,
-                                totalBytes = total ?: status.release.sizeBytes,
-                            ),
-                        )
+            val result = try {
+                downloader.download(status.release) { read, total ->
+                    _uiState.update { current ->
+                        if (current.download !is DownloadPhase.Running) {
+                            current
+                        } else {
+                            current.copy(
+                                download = DownloadPhase.Running(
+                                    bytesRead = read,
+                                    totalBytes = total ?: status.release.sizeBytes,
+                                ),
+                            )
+                        }
                     }
                 }
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                ApkDownloader.Result.Failed(
+                    reason = ApkDownloader.Reason.INTERNAL,
+                    detail = "${t.javaClass.simpleName}: ${t.message ?: "(keine Nachricht)"}",
+                )
             }
 
             _uiState.update { current ->

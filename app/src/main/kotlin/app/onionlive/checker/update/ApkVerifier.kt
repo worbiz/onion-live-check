@@ -68,7 +68,8 @@ class ApkVerifier(
 
         val newCode = versionCode(info)
         val currentCode = currentVersionCode()
-        if (currentCode != null && newCode <= currentCode) {
+            ?: return Result.Invalid("Installierte App-Version nicht lesbar")
+        if (newCode <= currentCode) {
             return Result.Invalid("Keine neuere Version ($newCode <= $currentCode)")
         }
 

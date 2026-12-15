@@ -45,8 +45,8 @@ android {
         applicationId = "app.onionlive.checker"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.2.0"
+        versionCode = 5
+        versionName = "0.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -98,7 +98,12 @@ android {
 
     // Tor laeuft als eigener Prozess und braucht ausfuehrbare Dateien in nativeLibraryDir.
     packaging {
-        jniLibs.useLegacyPackaging = true
+        jniLibs {
+            useLegacyPackaging = true
+            // lyrebird ist ein ausfuehrbares PIE-Binary, keine Bibliothek.
+            // Nicht strippen - es wurde bereits mit -s -w gebaut.
+            keepDebugSymbols += "**/liblyrebird.so"
+        }
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/*.kotlin_module")
     }
 

@@ -163,8 +163,73 @@
     <string name="settings_tor_source_auto">Automatisch</string>
     <string name="settings_tor_source_embedded">Eigenes Tor</string>
     <string name="settings_tor_source_orbot">Orbot</string>
-    <string name="settings_tor_source_hint">Das eingebettete Tor bringt keine Bridges mit. In stark zensierten Netzen kann es keine Verbindung aufbauen; Orbot kommt dort über Snowflake und obfs4 durch.</string>
+    <string name="settings_tor_source_hint">Das eingebettete Tor kann obfs4 und Snowflake über den mitgelieferten Transport nutzen. Bridges und Entry-Guard stellst du unter „Tor-Verbindung“ ein. Orbot bringt eigene Bridges mit.</string>
     <string name="settings_tor_source_orbot_missing">Orbot ist auf diesem Gerät nicht installiert.</string>
+
+    <!-- Tor-Verbindung: Bridges und Entry-Guard -->
+    <string name="settings_tor_connection">Tor-Verbindung</string>
+    <string name="settings_tor_connection_hint">Bridges und Entry-Guard für das eingebettete Tor</string>
+    <string name="settings_tor_connection_bridges_active">Bridges aktiv</string>
+    <string name="settings_tor_connection_bridges_off">Bridges aus</string>
+    <string name="settings_tor_connection_guard_auto">Guard automatisch</string>
+    <string name="settings_tor_connection_guard_country">Guard: Land %1$s</string>
+    <string name="settings_tor_connection_guard_fingerprint">Guard: %1$s…</string>
+    <string name="settings_tor_connection_guard_replaced">Guard wird durch Bridges ersetzt</string>
+
+    <string name="tor_connection_title">Tor-Verbindung</string>
+    <string name="bridges_section">Bridges</string>
+    <string name="bridges_enable">Bridges verwenden</string>
+    <string name="bridges_enable_hint">Umgeht Zensur über obfs4 oder Snowflake. Gilt nur für das eingebettete Tor.</string>
+    <string name="bridges_field_label">Bridge-Zeilen (eine pro Zeile)</string>
+    <string name="bridges_field_support">Unterstützt werden obfs4 und snowflake.</string>
+    <string name="bridges_fetch_obfs4">obfs4 vom Tor-Projekt laden</string>
+    <string name="bridges_fetch_snowflake">Snowflake vom Tor-Projekt laden</string>
+    <string name="bridges_fetching">Lade Bridges …</string>
+    <string name="bridges_fetched">%1$d Bridge(s) hinzugefügt</string>
+    <string name="bridges_fetch_none">Keine passenden Bridges erhalten</string>
+    <string name="bridges_fetch_failed">Abruf fehlgeschlagen: %1$s</string>
+    <string name="bridges_moat_privacy">Der Abruf geht direkt über das Internet zum Tor-Projekt. Dabei ist deine IP-Adresse sichtbar. Es werden keine Bridge- oder Nutzerdaten gesendet.</string>
+    <string name="bridges_save">Bridges speichern</string>
+    <string name="bridges_saved">Bridges gespeichert. Tor startet beim nächsten Live Check mit der neuen Konfiguration.</string>
+    <string name="bridges_clear">Bridges löschen</string>
+    <string name="bridges_clear_title">Bridges löschen?</string>
+    <string name="bridges_clear_text">Bridge-Zeilen und der zugehörige Schlüssel werden gelöscht. Das lässt sich nicht rückgängig machen.</string>
+    <string name="bridges_cleared">Bridges gelöscht.</string>
+    <string name="bridges_unreadable">Die Bridge-Datei ist nicht lesbar. Sie wurde nicht gelöscht. Du kannst sie unten entfernen und neu anlegen.</string>
+    <string name="bridges_disabled_with_lines">Bridges sind ausgeschaltet; die Zeilen bleiben gespeichert.</string>
+
+    <string name="bridge_invalid_line">Zeile %1$d: %2$s</string>
+    <string name="bridge_error_empty">Keine Bridge-Zeile eingegeben</string>
+    <string name="bridge_error_too_many">Höchstens 8 Bridges</string>
+    <string name="bridge_error_line_too_long">Zeile ist zu lang</string>
+    <string name="bridge_error_invalid_characters">Steuerzeichen sind nicht erlaubt</string>
+    <string name="bridge_error_invalid_option">Das ist eine Tor-Option, keine Bridge-Zeile</string>
+    <string name="bridge_error_invalid_transport">Nur obfs4 und snowflake werden unterstützt</string>
+    <string name="bridge_error_invalid_address">Adresse muss die Form host:port haben</string>
+    <string name="bridge_error_invalid_fingerprint">Fingerabdruck muss aus 40 Hex-Zeichen bestehen</string>
+    <string name="bridge_error_missing_cert">obfs4-Zeile ohne cert=</string>
+    <string name="bridge_error_invalid_line">Zeile ist unvollständig</string>
+
+    <string name="guard_section">Entry-Guard</string>
+    <string name="guard_mode">Guard-Auswahl</string>
+    <string name="guard_mode_auto">Automatisch</string>
+    <string name="guard_mode_country">Land</string>
+    <string name="guard_mode_fingerprint">Fingerabdruck</string>
+    <string name="guard_country_label">Land (ISO-Code, z. B. DE)</string>
+    <string name="guard_fingerprint_label">Fingerabdruck (40 Hex-Zeichen)</string>
+    <string name="guard_strict">Guard erzwingen</string>
+    <string name="guard_strict_hint">Setzt StrictNodes. Verhindert den Start, wenn der Guard nicht erreichbar ist.</string>
+    <string name="guard_warning">Eine feste Guard-Auswahl verkleinert die Anonymitätsmenge und kann den Verbindungsaufbau verhindern. Bridges ersetzen den Guard; diese Optionen gelten dann nicht.</string>
+    <string name="guard_bridges_active">Bridges sind aktiv. Tor ignoriert die Guard-Auswahl.</string>
+    <string name="guard_invalid_country">Ungültiger Ländercode</string>
+    <string name="guard_invalid_fingerprint">Fingerabdruck muss aus 40 Hex-Zeichen bestehen</string>
+    <string name="guard_save">Guard speichern</string>
+    <string name="guard_saved">Guard gespeichert. Tor startet beim nächsten Live Check mit der neuen Konfiguration.</string>
+    <string name="guard_country_value">%1$s – %2$s</string>
+
+    <string name="tor_status_bridge_config">Bridge-Konfiguration ungültig</string>
+    <string name="tor_status_guard_config">Guard-Konfiguration ungültig</string>
+    <string name="tor_status_pt_missing">Bridge-Komponente fehlt für dieses Gerät</string>
 
     <!-- Einstellungen (ab M5) -->
     <string name="theme_system">Hell</string>

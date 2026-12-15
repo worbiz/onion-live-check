@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.onionlive.checker.tor.guard.EntryGuard
+import app.onionlive.checker.tor.guard.EntryGuardMode
 import app.onionlive.checker.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -44,6 +46,8 @@ data class AppSettings(
     val torSource: TorSourcePreference = TorSourcePreference.AUTO,
     val appLockEnabled: Boolean = false,
     val clipboardAutoClear: Boolean = true,
+    /** Entry-Guard-Auswahl fuer das eingebettete Tor. */
+    val entryGuard: EntryGuard = EntryGuard(),
 ) {
     val connectTimeoutMs: Long get() = connectTimeoutSeconds * 1000L
     val readTimeoutMs: Long get() = readTimeoutSeconds * 1000L
@@ -85,6 +89,23 @@ class SettingsRepository(context: Context) {
 
     suspend fun setClipboardAutoClear(enabled: Boolean) = store.edit { it[KEY_CLIPBOARD] = enabled }
 
+    /**
+     * Speichert die Entry-Guard-Auswahl. Die Werte werden vorher validiert;
+     * bei ungueltiger Eingabe bleibt der alte Stand unveraendert.
+     */
+    suspend fun setEntryGuard(guard: EntryGuard) {
+        val normalized = when (val result = guard.validate()) {
+            is EntryGuard.Result.Valid -> result.guard
+            is EntryGuard.Result.Invalid -> return
+        }
+        store.edit { prefs ->
+            prefs[KEY_GUARD_MODE] = normalized.mode.name
+            prefs[KEY_GUARD_COUNTRY] = normalized.countryCode
+            prefs[KEY_GUARD_FINGERPRINT] = normalized.fingerprint
+            prefs[KEY_GUARD_STRICT] = normalized.strict
+        }
+    }
+
     private fun Preferences.toSettings(): AppSettings {
         val stored = this[KEY_THEME]
         return AppSettings(
@@ -100,7 +121,25 @@ class SettingsRepository(context: Context) {
             } ?: TorSourcePreference.AUTO,
             appLockEnabled = this[KEY_APP_LOCK] ?: false,
             clipboardAutoClear = this[KEY_CLIPBOARD] ?: true,
+            entryGuard = readEntryGuard(),
         )
+    }
+
+    private fun Preferences.readEntryGuard(): EntryGuard {
+        val raw = EntryGuard(
+            mode = this[KEY_GUARD_MODE]?.let {
+                runCatching { EntryGuardMode.valueOf(it) }.getOrNull()
+            } ?: EntryGuardMode.AUTO,
+            countryCode = this[KEY_GUARD_COUNTRY] ?: "",
+            fingerprint = this[KEY_GUARD_FINGERPRINT] ?: "",
+            strict = this[KEY_GUARD_STRICT] ?: true,
+        )
+        // Defekte Werte fallen auf "automatisch" zurueck, statt Tor mit einer
+        // ungueltigen Guard-Option zu starten.
+        return when (val result = raw.validate()) {
+            is EntryGuard.Result.Valid -> result.guard
+            is EntryGuard.Result.Invalid -> EntryGuard()
+        }
     }
 
     companion object {
@@ -112,6 +151,10 @@ class SettingsRepository(context: Context) {
         private val KEY_APP_LOCK = booleanPreferencesKey("app_lock_enabled")
         private val KEY_CLIPBOARD = booleanPreferencesKey("clipboard_auto_clear")
         private val KEY_TOR_SOURCE = stringPreferencesKey("tor_source")
+        private val KEY_GUARD_MODE = stringPreferencesKey("entry_guard_mode")
+        private val KEY_GUARD_COUNTRY = stringPreferencesKey("entry_guard_country")
+        private val KEY_GUARD_FINGERPRINT = stringPreferencesKey("entry_guard_fingerprint")
+        private val KEY_GUARD_STRICT = booleanPreferencesKey("entry_guard_strict")
 
         const val ATTEMPTS_MIN = 1
         const val ATTEMPTS_MAX = 5

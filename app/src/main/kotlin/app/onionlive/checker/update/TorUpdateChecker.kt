@@ -110,45 +110,50 @@ class TorUpdateChecker(
 ) {
 
     suspend fun check(onStep: (CheckStep) -> Unit = {}): TorUpdateStatus = withContext(Dispatchers.IO) {
-        onStep(CheckStep.STARTING_TOR)
-        if (!tor.ensureReady() || tor.socksPort.value <= 0) {
-            return@withContext TorUpdateStatus.Failed(
-                reason = TorUpdateStatus.Failure.TOR_UNAVAILABLE,
-                detail = tor.state.value.reasonName(),
-            )
+        tor.acquireUse()
+        try {
+            onStep(CheckStep.STARTING_TOR)
+            if (!tor.ensureReady() || tor.socksPort.value <= 0) {
+                return@withContext TorUpdateStatus.Failed(
+                    reason = TorUpdateStatus.Failure.TOR_UNAVAILABLE,
+                    detail = tor.state.value.reasonName(),
+                )
+            }
+
+            val port = tor.socksPort.value
+
+            onStep(CheckStep.ANDROID_TOR)
+            val latestAndroid = try {
+                androidTor.latest(port)
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                return@withContext TorUpdateStatus.Failed(TorUpdateStatus.Failure.NETWORK, safeDetail(t))
+            }
+
+            onStep(CheckStep.OFFICIAL_TOR)
+            val official = try {
+                officialTor.latest(port)
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                null
+            }
+
+            if (installedTor != null && latestAndroid != null && latestAndroid <= installedTor) {
+                return@withContext UpdateDecision.decide(installedTor, latestAndroid, official, currentApp, null)
+            }
+
+            onStep(CheckStep.APP_RELEASE)
+            val release = try {
+                appReleases.latest(port)
+            } catch (t: Throwable) {
+                if (t is CancellationException) throw t
+                null
+            }
+
+            UpdateDecision.decide(installedTor, latestAndroid, official, currentApp, release)
+        } finally {
+            tor.releaseUse()
         }
-
-        val port = tor.socksPort.value
-
-        onStep(CheckStep.ANDROID_TOR)
-        val latestAndroid = try {
-            androidTor.latest(port)
-        } catch (t: Throwable) {
-            if (t is CancellationException) throw t
-            return@withContext TorUpdateStatus.Failed(TorUpdateStatus.Failure.NETWORK, safeDetail(t))
-        }
-
-        onStep(CheckStep.OFFICIAL_TOR)
-        val official = try {
-            officialTor.latest(port)
-        } catch (t: Throwable) {
-            if (t is CancellationException) throw t
-            null
-        }
-
-        if (installedTor != null && latestAndroid != null && latestAndroid <= installedTor) {
-            return@withContext UpdateDecision.decide(installedTor, latestAndroid, official, currentApp, null)
-        }
-
-        onStep(CheckStep.APP_RELEASE)
-        val release = try {
-            appReleases.latest(port)
-        } catch (t: Throwable) {
-            if (t is CancellationException) throw t
-            null
-        }
-
-        UpdateDecision.decide(installedTor, latestAndroid, official, currentApp, release)
     }
 
     private fun safeDetail(t: Throwable): String {

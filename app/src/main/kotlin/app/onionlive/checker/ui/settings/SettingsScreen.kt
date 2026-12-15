@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -57,10 +59,12 @@ fun SettingsScreen(
     settings: AppSettings,
     settingsRepository: SettingsRepository,
     libraryRepository: LibraryRepository,
+    bridgeState: app.onionlive.checker.tor.bridge.BridgeRepository.State,
     lockAvailable: Boolean,
     orbotInstalled: Boolean = false,
     onBack: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenTorConnection: () -> Unit,
     onExport: (String) -> Unit,
     onImportFile: () -> Unit,
     onImport: (String) -> Unit,
@@ -198,6 +202,14 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.settings_keep_alive_hint),
                 checked = settings.torKeepAlive,
                 onChange = { value -> scope.launch { settingsRepository.setTorKeepAlive(value) } },
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            TorConnectionSummary(
+                settings = settings,
+                bridgeState = bridgeState,
+                onClick = onOpenTorConnection,
             )
 
             Spacer(Modifier.height(20.dp))
@@ -345,6 +357,64 @@ private fun SectionTitle(text: String) {
         color = MaterialTheme.colorScheme.primary,
     )
     Spacer(Modifier.height(10.dp))
+}
+
+@Composable
+private fun TorConnectionSummary(
+    settings: AppSettings,
+    bridgeState: app.onionlive.checker.tor.bridge.BridgeRepository.State,
+    onClick: () -> Unit,
+) {
+    val bridgesActive = bridgeState.config.isActive
+    val bridgeText = if (!bridgeState.loaded) {
+        "…"
+    } else {
+        stringResource(
+            if (bridgesActive) {
+                R.string.settings_tor_connection_bridges_active
+            } else {
+                R.string.settings_tor_connection_bridges_off
+            },
+        )
+    }
+    val guardText = when {
+        !bridgeState.loaded && settings.entryGuard.mode == app.onionlive.checker.tor.guard.EntryGuardMode.AUTO ->
+            stringResource(R.string.settings_tor_connection_guard_auto)
+        bridgesActive -> stringResource(R.string.settings_tor_connection_guard_replaced)
+        settings.entryGuard.mode == app.onionlive.checker.tor.guard.EntryGuardMode.AUTO ->
+            stringResource(R.string.settings_tor_connection_guard_auto)
+        settings.entryGuard.mode == app.onionlive.checker.tor.guard.EntryGuardMode.COUNTRY ->
+            stringResource(R.string.settings_tor_connection_guard_country, settings.entryGuard.countryCode)
+        else -> stringResource(
+            R.string.settings_tor_connection_guard_fingerprint,
+            settings.entryGuard.fingerprint.take(8),
+        )
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.settings_tor_connection),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = "$bridgeText · $guardText",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable

@@ -2,17 +2,18 @@ package app.onionlive.checker.tor
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Tor Lebenszyklus fuer die Oberflaeche.
@@ -35,6 +36,12 @@ interface TorController {
      */
     suspend fun ensureReady(): Boolean
 
+    /** Markiert Tor als aktiv genutzt (verhindert Idle-Stopp waehrend Pruefung). */
+    fun acquireUse() {}
+
+    /** Gibt eine aktive Nutzung frei. */
+    fun releaseUse() {}
+
     /** Beendet Tor sofort. */
     fun stop()
 
@@ -56,6 +63,12 @@ interface TorController {
 class TorSession(
     private val manager: TorRuntimeManager,
     private val scope: CoroutineScope,
+    /**
+     * Liest die aktuelle Bridge-/Guard-Konfiguration. Bewusst suspendierend:
+     * Die verschluesselte Bridge-Datei und DataStore werden erst gelesen, wenn
+     * sie wirklich gebraucht werden - und nie auf dem Hauptthread.
+     */
+    private val launchConfig: suspend () -> TorLaunchConfig = { TorLaunchConfig() },
     private val idleTimeoutMs: Long = TorRuntimeManager.IDLE_TIMEOUT_MS,
 ) : TorController {
 
@@ -76,6 +89,21 @@ class TorSession(
     /** Schützt die Sitzung vor parallelen Starts aus mehreren Coroutines. */
     private val lock = Mutex()
 
+    /** Aktive Pruefungen; waehrenddessen darf Tor nicht per Idle-Timer stoppen. */
+    private val activeUses = AtomicInteger(0)
+
+    override fun acquireUse() {
+        activeUses.incrementAndGet()
+        idleJob?.cancel()
+    }
+
+    override fun releaseUse() {
+        if (activeUses.decrementAndGet() <= 0) {
+            activeUses.set(0)
+            restartIdleTimer()
+        }
+    }
+
     override suspend fun ensureReady(): Boolean = lock.withLock {
         // Vorhandene Sitzung weiterverwenden
         if (state.value == TorConnectionState.Ready && socksPort.value > 0) {
@@ -83,13 +111,19 @@ class TorSession(
             return true
         }
 
-        manager.start()
+        val config = launchConfig()
+        manager.start(config)
 
         // Bei auto() ist der SOCKS-Port erst bekannt, wenn Tor Listener meldet.
         // Nicht vorzeitig abbrechen - awaitReady() pollt bis Ready/Failed/Timeout.
         if (state.value is TorConnectionState.Failed) return false
 
-        val ready = manager.awaitReady()
+        val timeout = if (config.bridges.isActive) {
+            TorRuntimeManager.BRIDGED_BOOTSTRAP_TIMEOUT_MS
+        } else {
+            TorRuntimeManager.BOOTSTRAP_TIMEOUT_MS
+        }
+        val ready = manager.awaitReady(timeout)
         if (ready) restartIdleTimer()
         ready
     }
@@ -109,14 +143,16 @@ class TorSession(
 
     private fun restartIdleTimer() {
         idleJob?.cancel()
-        if (keepAlive) {
-            // Soll dauerhaft laufen: kein Beenden nach Idle-Zeit
+        if (keepAlive || activeUses.get() > 0) {
+            // Soll dauerhaft laufen oder wird gerade aktiv genutzt.
             return
         }
         idleJob = scope.launch {
             delay(idleTimeoutMs)
-            // Nur beenden, wenn weiterhin niemand etwas anfordert
-            if (isActive && state.value != TorConnectionState.Ready) return@launch
+            // Nur beenden, wenn weiterhin niemand etwas anfordert.
+            if (!isActive) return@launch
+            if (keepAlive || activeUses.get() > 0) return@launch
+            if (state.value != TorConnectionState.Ready) return@launch
             manager.stop()
         }
     }

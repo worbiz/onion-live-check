@@ -39,6 +39,9 @@ class TorVersionTest {
         assertNull(TorVersion.fromKmpTorResource("409"))
         assertNull(TorVersion.fromKmpTorResource("abc.def.0"))
         assertNull(TorVersion.fromKmpTorResource("99.1.0"))
+        assertNull(TorVersion.fromKmpTorResource("409.6.0-alpha"))
+        assertNull(TorVersion.fromKmpTorResource("409.6.1"))
+        assertNull(TorVersion.fromKmpTorResource("409.6.0.0"))
     }
 
     @Test

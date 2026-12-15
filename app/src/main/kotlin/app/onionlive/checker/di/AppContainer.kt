@@ -14,8 +14,13 @@ import app.onionlive.checker.probe.TorHttpClient
 import app.onionlive.checker.tor.FallbackTorController
 import app.onionlive.checker.tor.OrbotSocksClient
 import app.onionlive.checker.tor.TorController
+import app.onionlive.checker.tor.TorLaunchConfig
 import app.onionlive.checker.tor.TorRuntimeManager
 import app.onionlive.checker.tor.TorSession
+import app.onionlive.checker.tor.bridge.BridgeRepository
+import app.onionlive.checker.tor.bridge.BridgeSource
+import app.onionlive.checker.tor.bridge.EncryptedBridgeStore
+import app.onionlive.checker.tor.bridge.MoatBridgeSource
 import app.onionlive.checker.update.AndroidTorReleaseSource
 import app.onionlive.checker.update.ApkDownloader
 import app.onionlive.checker.update.ApkVerifier
@@ -26,6 +31,7 @@ import app.onionlive.checker.update.UpdateConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 
 /**
  * Schlanker Service-Locator statt eines DI-Frameworks.
@@ -40,6 +46,11 @@ interface AppContainer {
     val tor: TorController
     val library: LibraryRepository
     val settings: SettingsRepository
+
+    /** Bridges (verschluesselt gespeichert) und ihre Bezugsquelle (Moat). */
+    val bridges: BridgeRepository
+    val bridgeSource: BridgeSource
+
     val exporter: LibraryExporter
     /** Orbot installiert und startbar? */
     val orbotInstalled: Boolean
@@ -71,7 +82,35 @@ class DefaultAppContainer(
     /** Muss vor `tor` initialisiert sein - die Ausweichlogik liest daraus. */
     override val settings: SettingsRepository = SettingsRepository(applicationContext)
 
-    private val embeddedTor: TorSession = TorSession(torManager, scope)
+    /**
+     * Bridges liegen in einer eigenen verschluesselten Datei mit eigenem
+     * Keystore-Alias. Sie werden erst beim Tor-Start gelesen.
+     */
+    private val bridgeKeyProvider = KeystoreSecretKeyProvider(
+        alias = "app.onionlive.checker.bridges.v1",
+    )
+
+    override val bridges: BridgeRepository = BridgeRepository(
+        store = EncryptedBridgeStore(
+            file = java.io.File(applicationContext.filesDir, EncryptedBridgeStore.FILE_NAME),
+            crypto = AesGcm(bridgeKeyProvider),
+            keyDeleter = bridgeKeyProvider::deleteKey,
+        ),
+        scope = scope,
+    )
+
+    override val bridgeSource: BridgeSource = MoatBridgeSource()
+
+    private val embeddedTor: TorSession = TorSession(
+        manager = torManager,
+        scope = scope,
+        launchConfig = {
+            TorLaunchConfig(
+                bridges = bridges.awaitConfig(),
+                guard = settings.settings.first().entryGuard,
+            )
+        },
+    )
 
     private val orbotClient: OrbotSocksClient = OrbotSocksClient()
 

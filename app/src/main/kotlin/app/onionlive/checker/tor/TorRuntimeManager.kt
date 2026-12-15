@@ -28,9 +28,12 @@ import java.io.File
  * - Der SOCKS-Port wird zufaellig gewaehlt; Tor bindet ihn ausschliesslich auf
  *   Loopback.
  *
- * Bekannte Einschraenkung: Der Tor-Build enthaelt **keine** Pluggable Transports
- * (kein obfs4, kein Snowflake). In zensierten Netzen muss daher auf eine externe
- * Tor-Instanz (Orbot) zurueckgefallen werden - siehe `OrbotSocksProvider`.
+ * Bridges laufen ueber den mitgelieferten Pluggable Transport `lyrebird`
+ * (obfs4 + Snowflake). Die zugehoerigen Tor-Optionen erzeugt [TorRawSettings],
+ * weil kmp-tor 2.6.0 dafuer keinen oeffentlichen Kontrakt anbietet.
+ *
+ * In zensierten Netzen bleibt Orbot der Ausweichweg - siehe
+ * `OrbotSocksProvider`.
  */
 class TorRuntimeManager(context: Context) {
 
@@ -43,34 +46,56 @@ class TorRuntimeManager(context: Context) {
     val socksPort: StateFlow<Int> = _socksPort.asStateFlow()
 
     private var runtime: TorRuntime? = null
+    private var appliedLaunch: TorLaunchConfig? = null
 
     /** Startet Tor, falls es nicht laeuft. Blockierend bis der Start abgeschlossen ist. */
     @Synchronized
-    fun start(): TorStateSnapshot {
-        runtime?.takeIf { it.state().daemon.isOn }?.let {
+    fun start(launch: TorLaunchConfig = TorLaunchConfig()): TorStateSnapshot {
+        val current = runtime
+        if (current != null && current.state().daemon.isOn && appliedLaunch == launch) {
             refreshState()
-            return it.state().toSnapshot()
+            return current.state().toSnapshot()
         }
 
+        // Laufende oder halb gestartete Instanz verwerfen, bevor eine neue gebaut wird.
+        if (current != null) {
+            stopQuietly(current)
+            runtime = null
+            appliedLaunch = null
+        }
+
+        var newRuntime: TorRuntime? = null
         return try {
-            val newRuntime = buildRuntime()
+            newRuntime = buildRuntime(launch)
 
             _state.value = TorConnectionState.Starting
             _socksPort.value = 0
             runtime = newRuntime
+            appliedLaunch = launch
 
             with(Action) { newRuntime.startDaemonSync() }
             refreshState()
 
             newRuntime.state().toSnapshot()
+        } catch (e: TorConfigException) {
+            // Nur der Grund, niemals Bridge-Zeilen oder Fingerabdruecke.
+            Log.w(TAG, "Tor-Konfiguration abgelehnt: ${e.reason.name}")
+            stopQuietly(newRuntime ?: runtime)
+            runtime = null
+            appliedLaunch = null
+            _socksPort.value = 0
+            _state.value = TorConnectionState.Failed(e.reason.toFailureReason(), e.reason.name)
+            TorStateSnapshot(bootstrapped = false, bootstrapPercent = 0, daemonOn = false)
         } catch (t: Throwable) {
             // Klassenname + kurze Nachricht helfen bei Geraeteproblemen
             // (z. B. Exec/ABI/SELinux), ohne Onion-Adressen zu enthalten.
             val detail = "${t.javaClass.simpleName}: ${t.message ?: "(keine Nachricht)"}"
             Log.w(TAG, "Tor-Start fehlgeschlagen: $detail")
-            _state.value = TorConnectionState.Failed(FailureReason.START_FAILED, detail)
+            stopQuietly(newRuntime ?: runtime)
             runtime = null
+            appliedLaunch = null
             _socksPort.value = 0
+            _state.value = TorConnectionState.Failed(FailureReason.START_FAILED, detail)
             TorStateSnapshot(bootstrapped = false, bootstrapPercent = 0, daemonOn = false)
         }
     }
@@ -80,7 +105,7 @@ class TorRuntimeManager(context: Context) {
      * @return `true`, wenn der SOCKS-Port benutzbar ist.
      */
     suspend fun awaitReady(timeoutMs: Long = BOOTSTRAP_TIMEOUT_MS): Boolean {
-        val current = runtime ?: return false
+        if (runtime == null) return false
 
         val reached = withTimeoutOrNull(timeoutMs) {
             while (true) {
@@ -96,30 +121,49 @@ class TorRuntimeManager(context: Context) {
 
         if (reached == true) return true
 
-        if (_state.value !is TorConnectionState.Failed) {
+        val failed = _state.value as? TorConnectionState.Failed
+        val reason = failed?.reason ?: run {
             val daemon = runtime?.state()?.daemon
-            _state.value = TorConnectionState.Failed(
-                if (daemon?.isOff == true && !daemon.isStarting) FailureReason.DAEMON_CRASHED
-                else FailureReason.BOOTSTRAP_TIMEOUT,
-            )
+            if (daemon?.isOff == true && !daemon.isStarting) {
+                FailureReason.DAEMON_CRASHED
+            } else {
+                FailureReason.BOOTSTRAP_TIMEOUT
+            }
         }
+        val detail = failed?.detail
+
+        // Fehlgeschlagenen Daemon nicht weiterlaufen lassen. Sonst kann der
+        // naechste ensureReady() auf einem halb gestarteten oder haengenden
+        // Prozess landen und sofort/erneut fehlschlagen.
+        stopQuietly(runtime)
+        runtime = null
+        appliedLaunch = null
+        _socksPort.value = 0
+        _state.value = TorConnectionState.Failed(reason, detail)
         return false
     }
 
     /** Beendet Tor. Idempotent. */
     @Synchronized
     fun stop() {
-        val current = runtime
+        stopQuietly(runtime)
+        runtime = null
+        appliedLaunch = null
+        _socksPort.value = 0
+        _state.value = TorConnectionState.Idle
+    }
+
+    /**
+     * Stoppt einen Daemon bestmoeglich. Kein isOn-Gate: ein startender oder
+     * fehlgeschlagener Daemon darf nicht als Waisenkind weiterlaufen.
+     */
+    @Synchronized
+    private fun stopQuietly(current: TorRuntime?) {
+        if (current == null) return
         try {
-            if (current?.state()?.daemon?.isOn == true) {
-                with(Action) { current.stopDaemonSync() }
-            }
+            with(Action) { current.stopDaemonSync() }
         } catch (t: Throwable) {
             logDebug("Tor-Stopp fehlgeschlagen: ${t.javaClass.simpleName}")
-        } finally {
-            runtime = null
-            _socksPort.value = 0
-            _state.value = TorConnectionState.Idle
         }
     }
 
@@ -133,6 +177,7 @@ class TorRuntimeManager(context: Context) {
             _socksPort.value = actualPort
         }
 
+        val previous = _state.value
         _state.value = when {
             s.daemon.isBootstrapped && actualPort > 0 -> TorConnectionState.Ready
             s.daemon.isBootstrapped -> TorConnectionState.Bootstrapping(100)
@@ -140,17 +185,37 @@ class TorRuntimeManager(context: Context) {
             // Wichtig: waehrend des Starts ist isOn=false, aber der Daemon ist
             // NICHT beendet. Nur als abgestuerzt werten, wenn er wirklich aus ist
             // und nicht mehr startet.
-            s.daemon.isOff && !s.daemon.isStarting && _state.value !is TorConnectionState.Idle ->
-                TorConnectionState.Failed(FailureReason.DAEMON_CRASHED)
+            s.daemon.isOff && !s.daemon.isStarting && previous !is TorConnectionState.Idle ->
+                previous as? TorConnectionState.Failed
+                    ?: TorConnectionState.Failed(FailureReason.DAEMON_CRASHED)
 
-            else -> _state.value
+            else -> previous
         }
     }
 
-    private fun buildRuntime(): TorRuntime {
+    private fun buildRuntime(launch: TorLaunchConfig): TorRuntime {
         val base = File(appContext.cacheDir, WORK_DIR_NAME)
         val workDir = File(base, "work").apply { mkdirs() }
         val cacheDir = File(base, "cache").apply { mkdirs() }
+
+        // Bridges brauchen ein ausfuehrbares lyrebird fuer die Geraete-ABI.
+        // Auf dem x86-Emulator ist das bewusst nicht vorhanden; dort muss
+        // ohne Bridges oder ueber Orbot gearbeitet werden.
+        val ptExecutable = if (launch.bridges.isActive) {
+            val candidate = File(appContext.applicationInfo.nativeLibraryDir, PT_NAME)
+            if (!candidate.isFile || !candidate.canExecute()) {
+                throw TorConfigException(TorConfigReason.PT_MISSING)
+            }
+            candidate.absolutePath
+        } else {
+            null
+        }
+
+        val rawSettings = TorRawSettings.build(
+            bridges = launch.bridges,
+            guard = launch.guard,
+            transportExecutable = ptExecutable,
+        )
 
         val environment = TorRuntime.Environment.Builder(
             workDir,
@@ -170,6 +235,8 @@ class TorRuntimeManager(context: Context) {
                     auto()
                     flagsIsolation { IsolateSOCKSAuth = true }
                 }
+
+                rawSettings.forEach { put(it) }
             }
         }
     }
@@ -199,10 +266,24 @@ class TorRuntimeManager(context: Context) {
         private const val TAG = "TorManager"
         private const val WORK_DIR_NAME = "tor"
 
+        /** Name der lyrebird-Binary in `nativeLibraryDir`. */
+        private const val PT_NAME = "liblyrebird.so"
+
         const val BOOTSTRAP_TIMEOUT_MS = 90_000L
+
+        /** Snowflake braucht oft laenger als ein direkter Tor-Start. */
+        const val BRIDGED_BOOTSTRAP_TIMEOUT_MS = 150_000L
+
         private const val POLL_INTERVAL_MS = 250L
 
         /** Nach dieser Zeit ohne Pruefung wird Tor beendet. */
         const val IDLE_TIMEOUT_MS = 5 * 60_000L
     }
+}
+
+private fun TorConfigReason.toFailureReason(): FailureReason = when (this) {
+    TorConfigReason.BRIDGE_CONFIG -> FailureReason.BRIDGE_CONFIG
+    TorConfigReason.GUARD_CONFIG -> FailureReason.GUARD_CONFIG
+    TorConfigReason.PT_MISSING -> FailureReason.PT_MISSING
+    TorConfigReason.RAW_OPTIONS -> FailureReason.START_FAILED
 }

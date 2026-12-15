@@ -36,6 +36,11 @@ object UpdateConstants {
     /** Unterordner in `cacheDir` fuer heruntergeladene APKs. */
     const val APK_CACHE_DIR = "updates"
 
+    /** Zulaessige Hosts fuer Metadaten-Abfragen (auch nach Weiterleitungen). */
+    val MAVEN_HOSTS = setOf("repo1.maven.org")
+    val TOR_DIST_HOSTS = setOf("dist.torproject.org")
+    val GITHUB_RELEASE_HOSTS = setOf("github.com")
+
     /**
      * Zulaessige Hosts fuer den APK-Download (auch nach Weiterleitungen).
      * GitHub liefert Release-Assets ueber diese Hosts aus.

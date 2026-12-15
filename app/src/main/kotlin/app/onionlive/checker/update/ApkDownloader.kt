@@ -34,35 +34,40 @@ class ApkDownloader(
         release: AppRelease,
         onProgress: (bytesRead: Long, totalBytes: Long?) -> Unit = { _, _ -> },
     ): Result = withContext(Dispatchers.IO) {
-        if (!tor.ensureReady() || tor.socksPort.value <= 0) {
-            return@withContext Result.Failed(Reason.TOR_UNAVAILABLE)
-        }
-
-        val directory = File(cacheDir, UpdateConstants.APK_CACHE_DIR).apply { mkdirs() }
-        directory.listFiles()?.forEach { runCatching { it.delete() } }
-        val destination = File(directory, APK_FILE_NAME)
-
+        tor.acquireUse()
         try {
-            client.download(
-                proxyPort = tor.socksPort.value,
-                url = release.downloadUrl,
-                destination = destination,
-                allowedHosts = UpdateConstants.DOWNLOAD_HOSTS,
-                onProgress = onProgress,
-            )
-        } catch (t: Throwable) {
-            runCatching { destination.delete() }
-            if (t is CancellationException) throw t
-            return@withContext Result.Failed(Reason.DOWNLOAD, safeDetail(t))
-        }
-
-        when (val result = verifier.verify(destination)) {
-            is ApkVerifier.Result.Valid -> Result.Ready(result.apk)
-
-            is ApkVerifier.Result.Invalid -> {
-                runCatching { destination.delete() }
-                Result.Failed(Reason.VERIFY, result.reason)
+            if (!tor.ensureReady() || tor.socksPort.value <= 0) {
+                return@withContext Result.Failed(Reason.TOR_UNAVAILABLE)
             }
+
+            val directory = File(cacheDir, UpdateConstants.APK_CACHE_DIR).apply { mkdirs() }
+            directory.listFiles()?.forEach { runCatching { it.delete() } }
+            val destination = File(directory, APK_FILE_NAME)
+
+            try {
+                client.download(
+                    proxyPort = tor.socksPort.value,
+                    url = release.downloadUrl,
+                    destination = destination,
+                    allowedHosts = UpdateConstants.DOWNLOAD_HOSTS,
+                    onProgress = onProgress,
+                )
+            } catch (t: Throwable) {
+                runCatching { destination.delete() }
+                if (t is CancellationException) throw t
+                return@withContext Result.Failed(Reason.DOWNLOAD, safeDetail(t))
+            }
+
+            when (val result = verifier.verify(destination)) {
+                is ApkVerifier.Result.Valid -> Result.Ready(result.apk)
+
+                is ApkVerifier.Result.Invalid -> {
+                    runCatching { destination.delete() }
+                    Result.Failed(Reason.VERIFY, result.reason)
+                }
+            }
+        } finally {
+            tor.releaseUse()
         }
     }
 

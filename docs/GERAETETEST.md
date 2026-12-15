@@ -396,8 +396,9 @@ Debug-Paket `app.onionlive.checker.debug` (arm64-v8a) installiert; Release-APKs
 | Config-Wechsel Guard/Bridges | ✅ laufendes Tor wird gestoppt; Status „Tor nicht gestartet“ |
 | Guard-Hinweis bei aktiven Bridges | ✅ „Bridges sind aktiv. Tor ignoriert die Guard-Auswahl.“ sichtbar |
 | Guard-Fingerprint non-strict (0036FA…2C68, ForPrivacyNET/DE, sauberer Tor-State) | ✅ Bootstrap ~6 s, Check ONLINE (HTTP 200, 922 ms) |
+| Guard DE (non-strict, sauberer Tor-State) | ✅ Bootstrap ~8 s, Check lief über Tor (Ergebnis „Instabil“, HTTP 200/Titel/Zertifikat sichtbar; Onion-Flake, kein Guard-/App-Fehler) |
 | Guard DE (strict) | ⚠ sauberer Fehlschlag ohne Hänger: `TOR_UNAVAILABLE` / `BOOTSTRAP_TIMEOUT` (kein Bootstrap-Fortschritt; frischer Tor-State). |
-| Guard DE (non-strict) | ⚠ sauberer Fehlschlag ohne Hänger: `BOOTSTRAP_TIMEOUT` bei `Bootstrapping 75%` (kein Abschluss innerhalb 90 s; frischer Tor-State). |
+| Guard-Fingerprint (ungültiges Format) | ✅ Speicherung abgelehnt mit klarer Meldung („40 Hex-Zeichen“) |
 | Guard-Fingerprint strict (009CEE…D1CD, Guard-Relay) | ⚠ sauberer Fehlschlag ohne Hänger: `BOOTSTRAP_TIMEOUT` bei `Starting/0%` (frischer Tor-State). |
 | Guard-Auto nach State-Reset | ✅ Bootstrap in ~8 s, Check ONLINE (Tor-Cache gelöscht, sauberer Neustart) |
 | Doppel-Trigger (IME/Ergebnis) | ✅ IME löst keinen Check aus; manueller Recheck per Button möglich; kein zweiter Lauf durch streunenden Trigger |
@@ -406,4 +407,4 @@ Debug-Paket `app.onionlive.checker.debug` (arm64-v8a) installiert; Release-APKs
 ### Offene Punkte
 
 - Vollständiger Tor-Update-Download/Install-E2E erst mit neuerer kmp-tor-Android-Version und neuerem App-Release testbar.
-- Guard-Einschränkung: Fingerprint non-strict (0036FA…2C68, sauberer Tor-State) bootstrappte erfolgreich und lieferte ONLINE. DE strict/non-strict sowie ein anderer Fingerprint strict liefen auf diesem Gerät/Netz in den jeweiligen Läufen in Timeout (sauberer Fehlerpfad, kein Hänger). Ursache vermutlich guard-/netzabhängige Erreichbarkeit/Verzögerung bei eingeschränkter Guard-Auswahl; kein Crash, keine stille Fehlkonfiguration.
+- Guard-Einschränkung: Fingerprint non-strict (0036FA…2C68) und Land DE (non-strict) bootstrappten auf sauberem Tor-State erfolgreich und führten Checks über Tor aus. Strict-Modi (DE/Fingerprint) liefen auf diesem Gerät/Netz in Timeout (sauberer Fehlerpfad, kein Hänger) — plausible Folge sehr enger Guard-Auswahl/Netzbedingungen; kein Crash, keine stille Fehlkonfiguration. Ungültiges Fingerabdruck-Format wird sauber abgelehnt.

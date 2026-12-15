@@ -308,7 +308,7 @@ class TorHttpClient(
         return written
     }
 
-    private fun validate(url: String, allowedHosts: Set<String>? = null): URI {
+    internal fun validate(url: String, allowedHosts: Set<String>? = null): URI {
         val uri = try {
             URI(url)
         } catch (e: Exception) {

@@ -2,7 +2,7 @@
 
 Ausführlicher Prüfplan für die Installation auf einem echten Android-Gerät.
 
-**Version:** 0.2.0 · **Paketname:** `app.onionlive.checker` · **Stand:** 14.12.2026
+**Version:** 0.3.1 · **Paketname:** `app.onionlive.checker` · **Stand:** 15.12.2026
 
 ---
 
@@ -368,3 +368,41 @@ Dieser Test deckt die Oberfläche ab. **Nicht** abgedeckt und weiterhin offen:
 
 **Summe: 62 Tests.** Bei jedem Fehler bitte Gerätemodell, Android-Version und
 den zugehörigen Logcat-Auszug mitschicken.
+
+---
+
+## 9. Durchgeführte Ergebnisse (v0.3.1, 15.12.2026)
+
+Gerät: B2 Ultra (Android 15, arm64-v8a), ADB-Seriennummer `YLWKHIZPM78HBMAU`.
+Debug-Paket `app.onionlive.checker.debug` (arm64-v8a) installiert; Release-APKs
+`v0.3.1`/`versionCode 6` gebaut und signiert.
+
+### Build/Tests
+
+| Prüfung | Ergebnis |
+|---|---|
+| `./gradlew :app:testDebugUnitTest` | ✅ grün (inkl. SearchViewModel/Fallback/Bridge/Update/Guard-Tests) |
+| `./gradlew :app:lintDebug` | ✅ grün |
+| `./gradlew :app:assembleRelease` | ✅ grün (arm64-v8a, armeabi-v7a, universal) |
+| Release-Signatur | ✅ `6A:2D:EB:D6:6A:52:6F:8A:25:DF:AF:41:C1:C0:EA:57:B6:3B:EE:8A:33:07:D9:12:E6:9C:4F:BB:18:13:97:63` |
+| `ApkVerifierInstrumentedTest` (Gerät, Release-APK-Fixture) | ✅ 6/6 OK (gültig, falsches Paket, fremdes Zertifikat, zu niedrige Version, fehlend, abgeschnitten) |
+
+### Gerät/E2E
+
+| Szenario | Ergebnis |
+|---|---|
+| Direkt-Check (DuckDuckGo v3, eingebettetes Tor) | ✅ Online, HTTP 200, 1137 ms nach frischem Bootstrap |
+| Snowflake via Moat (1 Bridge geladen, gespeichert) | ✅ Online, HTTP 200, 1137 ms, „Tor bereit“ (Bootstrap ~100 s) |
+| Config-Wechsel Guard/Bridges | ✅ laufendes Tor wird gestoppt; Status „Tor nicht gestartet“ |
+| Guard-Hinweis bei aktiven Bridges | ✅ „Bridges sind aktiv. Tor ignoriert die Guard-Auswahl.“ sichtbar |
+| Guard DE (strict) | ⚠ sauberer Fehlschlag ohne Hänger: `TOR_UNAVAILABLE` / `BOOTSTRAP_TIMEOUT` (kein Bootstrap-Fortschritt; frischer Tor-State). |
+| Guard DE (non-strict) | ⚠ sauberer Fehlschlag ohne Hänger: `BOOTSTRAP_TIMEOUT` bei `Bootstrapping 75%` (kein Abschluss innerhalb 90 s; frischer Tor-State). |
+| Guard-Fingerprint strict (009CEE…D1CD, Guard-Relay) | ⚠ sauberer Fehlschlag ohne Hänger: `BOOTSTRAP_TIMEOUT` bei `Starting/0%` (frischer Tor-State). |
+| Guard-Auto nach State-Reset | ✅ Bootstrap in ~8 s, Check ONLINE (Tor-Cache gelöscht, sauberer Neustart) |
+| Doppel-Trigger (IME/Ergebnis) | ✅ IME löst keinen Check aus; manueller Recheck per Button möglich; kein zweiter Lauf durch streunenden Trigger |
+| Bootstrap-Fortschritt sichtbar | ✅ Status zeigt „Tor verbindet…“ bereits während des Starts (kein falsches „Tor nicht gestartet“) |
+
+### Offene Punkte
+
+- Vollständiger Tor-Update-Download/Install-E2E erst mit neuerer kmp-tor-Android-Version und neuerem App-Release testbar.
+- Guard-Einschränkung (Land/Fingerprint, strict/non-strict) bootstrappte auf diesem Gerät/Netz nicht zuverlässig bis „Ready“; Fehlerpfad ist sauber (Timeout + klare Meldung, kein Hänger). Ursache vermutlich netz-/guard-abhängige Erreichbarkeit/Verzögerung; kein Crash, keine stille Fehlkonfiguration.

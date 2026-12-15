@@ -2,6 +2,7 @@ package app.onionlive.checker.tor
 
 import android.content.Context
 import android.util.Log
+import app.onionlive.checker.BuildConfig
 import io.matthewnelson.kmp.tor.resource.exec.tor.ResourceLoaderTorExec
 import io.matthewnelson.kmp.tor.runtime.Action
 import io.matthewnelson.kmp.tor.runtime.TorRuntime
@@ -52,10 +53,15 @@ class TorRuntimeManager(context: Context) {
     @Synchronized
     fun start(launch: TorLaunchConfig = TorLaunchConfig()): TorStateSnapshot {
         val current = runtime
-        if (current != null && current.state().daemon.isOn && appliedLaunch == launch) {
+        if (current != null && current.state().daemon.isOn && !restartRequired(appliedLaunch, launch)) {
+            logDebug("start: laeuft bereits")
             refreshState()
             return current.state().toSnapshot()
         }
+
+        logDebug(
+            "start: neu (runtime=${current != null}, daemonOn=${current?.state()?.daemon?.isOn})",
+        )
 
         // Laufende oder halb gestartete Instanz verwerfen, bevor eine neue gebaut wird.
         if (current != null) {
@@ -73,7 +79,9 @@ class TorRuntimeManager(context: Context) {
             runtime = newRuntime
             appliedLaunch = launch
 
+            logDebug("start: Daemon startet")
             with(Action) { newRuntime.startDaemonSync() }
+            logDebug("start: Daemon gestartet")
             refreshState()
 
             newRuntime.state().toSnapshot()
@@ -105,8 +113,12 @@ class TorRuntimeManager(context: Context) {
      * @return `true`, wenn der SOCKS-Port benutzbar ist.
      */
     suspend fun awaitReady(timeoutMs: Long = BOOTSTRAP_TIMEOUT_MS): Boolean {
-        if (runtime == null) return false
+        if (runtime == null) {
+            logDebug("awaitReady: kein Runtime")
+            return false
+        }
 
+        logDebug("awaitReady: warte bis ${timeoutMs}ms")
         val reached = withTimeoutOrNull(timeoutMs) {
             while (true) {
                 refreshState()
@@ -118,6 +130,7 @@ class TorRuntimeManager(context: Context) {
             @Suppress("UNREACHABLE_CODE")
             false
         }
+        logDebug("awaitReady: erreicht=$reached zustand=${_state.value}")
 
         if (reached == true) return true
 
@@ -146,6 +159,7 @@ class TorRuntimeManager(context: Context) {
     /** Beendet Tor. Idempotent. */
     @Synchronized
     fun stop() {
+        logDebug("stop()")
         stopQuietly(runtime)
         runtime = null
         appliedLaunch = null
@@ -248,8 +262,8 @@ class TorRuntimeManager(context: Context) {
         daemonOn = daemon.isOn,
     )
 
-    private inline fun logDebug(message: String) {
-        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, message)
+    private fun logDebug(message: String) {
+        if (BuildConfig.DEBUG) Log.d(TAG, message)
     }
 
     /**

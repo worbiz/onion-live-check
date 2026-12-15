@@ -27,6 +27,13 @@ import java.util.Locale
 class ApkVerifier(
     private val context: Context,
     private val expectedCertSha256: String = UpdateConstants.RELEASE_CERT_SHA256,
+    private val expectedPackage: String = UpdateConstants.RELEASE_PACKAGE,
+    /**
+     * Installierter Versionscode. Als Funktion hereingereicht, damit die
+     * Pruefung in einem Instrumentationstest mit einer festen Ausgangsversion
+     * laufen kann - die Produktion liest weiterhin die echte App.
+     */
+    private val installedVersionCodeProvider: () -> Long? = { installedVersionCode(context) },
 ) {
 
     data class Verified(
@@ -62,12 +69,12 @@ class ApkVerifier(
             publicSourceDir = file.absolutePath
         }
 
-        if (info.packageName != UpdateConstants.RELEASE_PACKAGE) {
+        if (info.packageName != expectedPackage) {
             return Result.Invalid("Falsches Paket: ${info.packageName}")
         }
 
         val newCode = versionCode(info)
-        val currentCode = currentVersionCode()
+        val currentCode = installedVersionCodeProvider()
             ?: return Result.Invalid("Installierte App-Version nicht lesbar")
         if (newCode <= currentCode) {
             return Result.Invalid("Keine neuere Version ($newCode <= $currentCode)")
@@ -94,12 +101,6 @@ class ApkVerifier(
                 torVersion = torVersion,
             ),
         )
-    }
-
-    private fun currentVersionCode(): Long? = try {
-        versionCode(context.packageManager.getPackageInfo(context.packageName, 0))
-    } catch (t: Throwable) {
-        null
     }
 
     private fun versionCode(info: PackageInfo): Long =
@@ -142,4 +143,17 @@ class ApkVerifier(
 
     private fun normalize(value: String): String =
         value.replace(":", "").replace(" ", "").uppercase(Locale.ROOT)
+}
+
+/** Versionscode der laufenden App; null, wenn nicht lesbar. */
+private fun installedVersionCode(context: Context): Long? = try {
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        info.longVersionCode
+    } else {
+        @Suppress("DEPRECATION")
+        info.versionCode.toLong()
+    }
+} catch (t: Throwable) {
+    null
 }

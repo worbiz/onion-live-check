@@ -94,6 +94,14 @@ object UpdateDecision {
 }
 
 /**
+ * Schnittstelle der Update-Pruefung. Die Oberflaeche haengt nur davon ab,
+ * damit Fehlerpfade ohne Netz und ohne Tor getestet werden koennen.
+ */
+interface TorUpdateCheck {
+    suspend fun check(onStep: (CheckStep) -> Unit = {}): TorUpdateStatus
+}
+
+/**
  * Prueft, ob eine neuere Tor-Version fuer Android verfuegbar ist und ob es dazu
  * ein installierbares App-Release gibt.
  *
@@ -107,9 +115,9 @@ class TorUpdateChecker(
     private val appReleases: AppReleaseSource,
     private val installedTor: TorVersion? = TorVersion.parse(BuildConfig.TOR_VERSION),
     private val currentApp: AppVersion? = AppVersion.parse(BuildConfig.VERSION_NAME),
-) {
+) : TorUpdateCheck {
 
-    suspend fun check(onStep: (CheckStep) -> Unit = {}): TorUpdateStatus = withContext(Dispatchers.IO) {
+    override suspend fun check(onStep: (CheckStep) -> Unit): TorUpdateStatus = withContext(Dispatchers.IO) {
         tor.acquireUse()
         try {
             onStep(CheckStep.STARTING_TOR)

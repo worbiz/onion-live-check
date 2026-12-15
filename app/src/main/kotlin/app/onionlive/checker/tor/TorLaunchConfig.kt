@@ -17,6 +17,17 @@ data class TorLaunchConfig(
     val guardActive: Boolean get() = !bridges.isActive && !guard.isAutomatic
 }
 
+/**
+ * Muss der laufende Daemon fuer [next] neu gestartet werden?
+ *
+ * Reine Entscheidung, damit die Regel ohne Android und ohne laufendes Tor
+ * geprueft werden kann. Ein unbekannter (null) Stand gilt als "neu starten":
+ * Lieber einmal zu viel als mit einer veralteten Bridge-/Guard-Konfiguration
+ * weiterarbeiten.
+ */
+internal fun restartRequired(applied: TorLaunchConfig?, next: TorLaunchConfig): Boolean =
+    applied != next
+
 /** Sichere, nutzeranzeigbare Gruende fuer eine ungueltige Tor-Konfiguration. */
 enum class TorConfigReason {
     /** Bridges aktiv, aber keine gueltige Zeile vorhanden. */

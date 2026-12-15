@@ -1,5 +1,7 @@
 package app.onionlive.checker.tor
 
+import android.util.Log
+import app.onionlive.checker.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -105,18 +107,24 @@ class TorSession(
     }
 
     override suspend fun ensureReady(): Boolean = lock.withLock {
+        log("ensureReady: start zustand=${state.value} port=${socksPort.value}")
         // Vorhandene Sitzung weiterverwenden
         if (state.value == TorConnectionState.Ready && socksPort.value > 0) {
+            log("ensureReady: bereits bereit")
             restartIdleTimer()
             return true
         }
 
         val config = launchConfig()
+        log("ensureReady: Konfiguration geladen, starte Daemon")
         manager.start(config)
 
         // Bei auto() ist der SOCKS-Port erst bekannt, wenn Tor Listener meldet.
         // Nicht vorzeitig abbrechen - awaitReady() pollt bis Ready/Failed/Timeout.
-        if (state.value is TorConnectionState.Failed) return false
+        if (state.value is TorConnectionState.Failed) {
+            log("ensureReady: Start fehlgeschlagen (${state.value})")
+            return false
+        }
 
         val timeout = if (config.bridges.isActive) {
             TorRuntimeManager.BRIDGED_BOOTSTRAP_TIMEOUT_MS
@@ -124,6 +132,7 @@ class TorSession(
             TorRuntimeManager.BOOTSTRAP_TIMEOUT_MS
         }
         val ready = manager.awaitReady(timeout)
+        log("ensureReady: awaitReady=$ready zustand=${state.value}")
         if (ready) restartIdleTimer()
         ready
     }
@@ -153,8 +162,17 @@ class TorSession(
             if (!isActive) return@launch
             if (keepAlive || activeUses.get() > 0) return@launch
             if (state.value != TorConnectionState.Ready) return@launch
+            log("Idle-Timeout: stoppe Tor")
             manager.stop()
         }
+    }
+
+    private fun log(message: String) {
+        if (BuildConfig.DEBUG) Log.d(TAG, message)
+    }
+
+    private companion object {
+        const val TAG = "TorSession"
     }
 }
 
@@ -184,6 +202,9 @@ class RecordingTorController(
     var keepAliveCalls: Int = 0
         private set
 
+    /** Optional: haelt ensureReady() an, bis der Test freigibt. */
+    var ensureGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
     fun setState(next: TorConnectionState) {
         _state.value = next
         _port.value = if (next == TorConnectionState.Ready) port else 0
@@ -192,6 +213,7 @@ class RecordingTorController(
 
     override suspend fun ensureReady(): Boolean {
         ensureReadyCalls++
+        ensureGate?.await()
         return _state.value == TorConnectionState.Ready && _port.value > 0
     }
 

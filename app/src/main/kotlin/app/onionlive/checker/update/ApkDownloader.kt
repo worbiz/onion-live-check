@@ -8,6 +8,17 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
+ * Schnittstelle des APK-Downloads. Die Oberflaeche haengt nur davon ab,
+ * damit Erfolgs- und Fehlerpfade ohne Netz getestet werden koennen.
+ */
+interface ApkDownload {
+    suspend fun download(
+        release: AppRelease,
+        onProgress: (bytesRead: Long, totalBytes: Long?) -> Unit = { _, _ -> },
+    ): ApkDownloader.Result
+}
+
+/**
  * Laedt eine Release-APK ueber Tor und prueft sie anschliessend mit
  * [ApkVerifier].
  *
@@ -20,7 +31,7 @@ class ApkDownloader(
     private val verifier: ApkVerifier,
     private val tor: TorController,
     private val cacheDir: File,
-) {
+) : ApkDownload {
 
     sealed interface Result {
         data class Ready(val apk: ApkVerifier.Verified) : Result
@@ -30,9 +41,9 @@ class ApkDownloader(
 
     enum class Reason { TOR_UNAVAILABLE, DOWNLOAD, VERIFY, INTERNAL }
 
-    suspend fun download(
+    override suspend fun download(
         release: AppRelease,
-        onProgress: (bytesRead: Long, totalBytes: Long?) -> Unit = { _, _ -> },
+        onProgress: (bytesRead: Long, totalBytes: Long?) -> Unit,
     ): Result = withContext(Dispatchers.IO) {
         tor.acquireUse()
         try {

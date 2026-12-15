@@ -76,7 +76,21 @@ class FallbackTorController(
      * [useOrbot] darf dann uebernehmen.
      */
     private suspend fun startEmbedded(): Boolean {
-        if (!embedded.ensureReady()) return false
+        // Spiegelung schon **waehrend** des Starts: Sonst zeigt die
+        // Statusleiste bis zum fertigen Bootstrap "Tor nicht gestartet" und
+        // der Nutzer sieht keinen Fortschritt.
+        watchEmbedded()
+        if (!embedded.ensureReady()) {
+            // Fehlerzustand sichtbar machen (sonst bleibt "Idle" stehen und die
+            // echte Ursache - z. B. BOOTSTRAP_TIMEOUT - verschwindet).
+            // In AUTO darf useOrbot() diesen Zustand bei Erfolg ueberschreiben.
+            embeddedWatcher?.cancel()
+            embeddedWatcher = null
+            _activeSource.value = null
+            _socksPort.value = 0
+            _state.value = embedded.state.value
+            return false
+        }
 
         _activeSource.value = TorSource.EMBEDDED
 
@@ -87,7 +101,6 @@ class FallbackTorController(
         _state.value = embedded.state.value
         _socksPort.value = embedded.socksPort.value
 
-        watchEmbedded()
         return true
     }
 
@@ -95,10 +108,12 @@ class FallbackTorController(
         embeddedWatcher?.cancel()
         embeddedWatcher = scope.launch {
             embedded.state.collect { zustand ->
-                if (_activeSource.value == TorSource.EMBEDDED) {
+                // Waehrend eines Startversuchs ist die Quelle noch nicht
+                // gesetzt (null) - auch dann den Fortschritt spiegeln.
+                if (_activeSource.value == null || _activeSource.value == TorSource.EMBEDDED) {
                     _state.value = zustand
                     _socksPort.value = embedded.socksPort.value
-                    if (zustand != TorConnectionState.Ready && zustand is TorConnectionState.Failed) {
+                    if (zustand is TorConnectionState.Failed) {
                         // Der eingebettete Daemon ist gescheitert: die Wahl
                         // wird fuer den naechsten Versuch zurueckgesetzt.
                         _activeSource.value = null

@@ -2,10 +2,11 @@ package app.onionlive.checker.ui.update
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.onionlive.checker.update.ApkDownload
 import app.onionlive.checker.update.ApkDownloader
 import app.onionlive.checker.update.ApkVerifier
 import app.onionlive.checker.update.CheckStep
-import app.onionlive.checker.update.TorUpdateChecker
+import app.onionlive.checker.update.TorUpdateCheck
 import app.onionlive.checker.update.TorUpdateStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,8 +52,8 @@ data class UpdateUiState(
  * durchfuehren; hier wird lediglich die geprueft Datei bereitgestellt.
  */
 class UpdateViewModel(
-    private val checker: TorUpdateChecker,
-    private val downloader: ApkDownloader,
+    private val checker: TorUpdateCheck,
+    private val downloader: ApkDownload,
     /** Nur der Release-Build kann sich selbst ersetzen (gleiche Signatur). */
     val selfUpdateSupported: Boolean,
 ) : ViewModel() {

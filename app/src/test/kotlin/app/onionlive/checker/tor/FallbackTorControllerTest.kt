@@ -2,11 +2,15 @@ package app.onionlive.checker.tor
 
 import app.onionlive.checker.data.settings.AppSettings
 import app.onionlive.checker.data.settings.TorSourcePreference
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,6 +118,60 @@ class FallbackTorControllerTest {
         assertFalse(controller.ensureReady())
         assertNull(controller.activeSource.value)
         assertEquals(0, controller.socksPort.value)
+    }
+
+    @Test
+    fun `Fehlgeschlagenes eingebettetes Tor meldet den echten Fehlerzustand`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = TestScope(dispatcher)
+        val embedded = RecordingTorController(TorConnectionState.Failed(FailureReason.BOOTSTRAP_TIMEOUT))
+
+        val controller = FallbackTorController(
+            embedded = embedded,
+            orbot = OrbotSocksClient(candidatePorts = emptyList()),
+            settings = flowOf(AppSettings(torSource = TorSourcePreference.EMBEDDED)),
+            scope = scope,
+        )
+
+        assertFalse(controller.ensureReady())
+        assertEquals(
+            TorConnectionState.Failed(FailureReason.BOOTSTRAP_TIMEOUT),
+            controller.state.value,
+        )
+        assertNull(controller.activeSource.value)
+    }
+
+    @Test
+    fun `Bootstrap-Fortschritt wird schon waehrend des Starts gespiegelt`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val scope = TestScope(dispatcher)
+        val embedded = RecordingTorController(TorConnectionState.Bootstrapping(42))
+        val gate = CompletableDeferred<Unit>()
+        embedded.ensureGate = gate
+
+        val controller = FallbackTorController(
+            embedded = embedded,
+            orbot = OrbotSocksClient(candidatePorts = emptyList()),
+            settings = flowOf(AppSettings(torSource = TorSourcePreference.AUTO)),
+            scope = scope,
+        )
+
+        val job = launch { controller.ensureReady() }
+        runCurrent()
+
+        assertEquals(
+            "Waehrend des Bootstraps muss der Fortschritt sichtbar sein, nicht Idle",
+            TorConnectionState.Bootstrapping(42),
+            controller.state.value,
+        )
+
+        embedded.setState(TorConnectionState.Ready)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(job.isCompleted)
+        assertEquals(TorSource.EMBEDDED, controller.activeSource.value)
+        assertEquals(TorConnectionState.Ready, controller.state.value)
     }
 
     @Test

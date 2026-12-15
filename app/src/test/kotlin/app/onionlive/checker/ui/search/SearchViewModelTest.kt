@@ -186,6 +186,56 @@ class SearchViewModelTest {
         assertNull((viewModel.uiState.value.phase as? SearchPhase.Done)?.outcome?.address)
     }
 
+    @Test
+    fun `Doppelter onCheck waehrend laufender Pruefung startet keinen zweiten Check`() = runTest(dispatcher) {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        checker.gate = gate
+
+        viewModel.onInputChange(onion)
+        viewModel.onCheck()
+        runCurrent()
+        viewModel.onCheck()
+        viewModel.onCheck()
+
+        assertEquals(1, checker.calls)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, checker.calls)
+    }
+
+    @Test
+    fun `Erneutes Druecken nach einem Ergebnis startet einen neuen Check`() = runTest(dispatcher) {
+        checker.outcome = ProbeOutcome(null, onion, CheckStatus.ONLINE)
+
+        viewModel.onInputChange(onion)
+        viewModel.onCheck()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.phase is SearchPhase.Done)
+
+        // Der IME-Trigger ist entfernt; ein weiterer Aufruf kommt jetzt bewusst
+        // vom Button und darf die Pruefung wiederholen.
+        viewModel.onCheck()
+        advanceUntilIdle()
+
+        assertEquals(2, checker.calls)
+    }
+
+    @Test
+    fun `Nach Ergebnis kann dieselbe Adresse erneut geprueft werden wenn Ergebnis geschlossen wurde`() = runTest(dispatcher) {
+        checker.outcome = ProbeOutcome(null, onion, CheckStatus.ONLINE)
+
+        viewModel.onInputChange(onion)
+        viewModel.onCheck()
+        advanceUntilIdle()
+        viewModel.onResultDismissed()
+
+        viewModel.onCheck()
+        advanceUntilIdle()
+
+        assertEquals(2, checker.calls)
+    }
+
     /** Attrappe des Checkers mit einstellbarem Ergebnis und optionaler Blockade. */
     private class FakeChecker : LiveChecker {
         var calls: Int = 0

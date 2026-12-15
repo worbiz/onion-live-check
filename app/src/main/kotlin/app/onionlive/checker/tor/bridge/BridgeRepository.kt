@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
  * koennte ein sehr frueher Check ohne die gespeicherten Bridges starten.
  */
 class BridgeRepository(
-    private val store: EncryptedBridgeStore,
+    private val store: BridgeStore,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {

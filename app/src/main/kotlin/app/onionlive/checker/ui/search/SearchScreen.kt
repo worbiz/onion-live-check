@@ -201,8 +201,11 @@ fun SearchScreen(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(
                             onSearch = {
+                                // Nur die Tastatur schliessen. Den Check startet
+                                // ausschliesslich der Button: Die IME-Aktion kann
+                                // nach einem Ergebnis erneut feuern und wuerde
+                                // sonst einen zweiten Lauf ausloesen.
                                 keyboard?.hide()
-                                viewModel.onCheck()
                             },
                         ),
                     )

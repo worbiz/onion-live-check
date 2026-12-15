@@ -21,7 +21,7 @@ class EncryptedBridgeStore(
     private val crypto: AesGcm,
     /** Loescht optional den zugehoerigen Keystore-Schluessel. */
     private val keyDeleter: (() -> Unit)? = null,
-) {
+) : BridgeStore {
 
     private val json = Json {
         prettyPrint = false
@@ -45,7 +45,7 @@ class EncryptedBridgeStore(
         TRUNCATED,
     }
 
-    fun load(): LoadResult {
+    override fun load(): LoadResult {
         if (!file.exists()) return LoadResult.Empty
 
         val bytes = try {
@@ -83,7 +83,7 @@ class EncryptedBridgeStore(
     }
 
     /** Atomar schreiben: erst temporaer, dann umbenennen. */
-    fun save(document: BridgeDocument) {
+    override fun save(document: BridgeDocument) {
         val plaintext = json.encodeToString(BridgeDocument.serializer(), document).encodeToByteArray()
         val header = MAGIC.toByteArray(Charsets.US_ASCII) + byteArrayOf(FORMAT_VERSION)
         val payload = header + crypto.encrypt(plaintext, header)
@@ -110,7 +110,7 @@ class EncryptedBridgeStore(
      * Loescht Datei und (falls konfiguriert) den Keystore-Schluessel.
      * Beim naechsten Speichern wird ein frischer Schluessel erzeugt.
      */
-    fun delete() {
+    override fun delete() {
         val temp = File(file.parentFile, file.name + ".tmp")
         if (temp.exists() && !temp.delete()) {
             throw IOException("Temporaere Bridge-Datei konnte nicht geloescht werden")

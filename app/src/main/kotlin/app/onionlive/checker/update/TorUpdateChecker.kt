@@ -131,11 +131,13 @@ class TorUpdateChecker(
             val port = tor.socksPort.value
 
             onStep(CheckStep.ANDROID_TOR)
+            var androidTorError: String? = null
             val latestAndroid = try {
                 androidTor.latest(port)
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
-                return@withContext TorUpdateStatus.Failed(TorUpdateStatus.Failure.NETWORK, safeDetail(t))
+                androidTorError = safeDetail(t)
+                null
             }
 
             onStep(CheckStep.OFFICIAL_TOR)
@@ -144,6 +146,23 @@ class TorUpdateChecker(
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 null
+            }
+
+            if (androidTorError != null) {
+                // Ohne Android-Tor-Metadaten keine belastbare Aussage. Trotzdem
+                // App-Release prüfen, damit der Nutzer die Info sieht.
+                onStep(CheckStep.APP_RELEASE)
+                val release = try {
+                    appReleases.latest(port)
+                } catch (t: Throwable) {
+                    if (t is CancellationException) throw t
+                    null
+                }
+                val releaseHint = release?.versionName?.let { "; App-Release: $it" }.orEmpty()
+                return@withContext TorUpdateStatus.Failed(
+                    reason = TorUpdateStatus.Failure.NETWORK,
+                    detail = "$androidTorError (Tor-Exit ggf. blockiert – erneut versuchen)$releaseHint",
+                )
             }
 
             if (installedTor != null && latestAndroid != null && latestAndroid <= installedTor) {

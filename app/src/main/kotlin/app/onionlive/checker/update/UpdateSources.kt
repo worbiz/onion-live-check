@@ -31,7 +31,7 @@ class AndroidTorReleaseSource(
             maxBodyBytes = 512 * 1024,
             allowedHosts = UpdateConstants.MAVEN_HOSTS,
         )
-        if (response.status != 200) throw IOException("HTTP ${response.status}")
+        if (response.status != 200) throw IOException("Maven-Metadaten: HTTP ${response.status}")
 
         return TorVersion.latestInMavenMetadata(String(response.body, Charsets.UTF_8))
     }
@@ -51,7 +51,7 @@ class OfficialTorReleaseSource(
             maxBodyBytes = 2 * 1024 * 1024,
             allowedHosts = UpdateConstants.TOR_DIST_HOSTS,
         )
-        if (response.status != 200) throw IOException("HTTP ${response.status}")
+        if (response.status != 200) throw IOException("Tor-Dist: HTTP ${response.status}")
 
         return TorVersion.latestInTarballListing(String(response.body, Charsets.UTF_8))
     }
@@ -77,7 +77,7 @@ class AppReleaseSource(
             maxBodyBytes = 2 * 1024 * 1024,
             allowedHosts = UpdateConstants.GITHUB_RELEASE_HOSTS,
         )
-        if (response.status != 200) throw IOException("HTTP ${response.status}")
+        if (response.status != 200) throw IOException("GitHub-Release: HTTP ${response.status}")
 
         val tag = tagFromUrl(response.finalUrl)
             ?: tagFromHtml(String(response.body, Charsets.UTF_8))

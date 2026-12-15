@@ -2,7 +2,7 @@
 
 Ausführlicher Prüfplan für die Installation auf einem echten Android-Gerät.
 
-**Version:** 0.3.1 · **Paketname:** `app.onionlive.checker` · **Stand:** 15.12.2026
+**Version:** 0.3.2 · **Paketname:** `app.onionlive.checker` · **Stand:** 16.12.2026
 
 ---
 
@@ -372,6 +372,9 @@ den zugehörigen Logcat-Auszug mitschicken.
 ---
 
 ## 9. Durchgeführte Ergebnisse (v0.3.1, 15.12.2026)
+
+### Nachtrag v0.3.2 (16.12.2026)
+- Update-Check: Maven-Metadaten-Fehler werden klar benannt; bei Metadaten-Fehler wird App-Release trotzdem geprüft (kein blinder Hard-Fail). Download+Signaturprüfung des Update-APKs über Tor auf Gerät nachgewiesen (Signatur geprüft, Installationsübergabe bereit; System-Installer-Dialog nur im echten Release-über-Release-Fall).
 
 Gerät: B2 Ultra (Android 15, arm64-v8a), ADB-Seriennummer `YLWKHIZPM78HBMAU`.
 Debug-Paket `app.onionlive.checker.debug` (arm64-v8a) installiert; Release-APKs

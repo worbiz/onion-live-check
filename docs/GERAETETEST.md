@@ -395,6 +395,7 @@ Debug-Paket `app.onionlive.checker.debug` (arm64-v8a) installiert; Release-APKs
 | Snowflake via Moat (1 Bridge geladen, gespeichert) | ✅ Online, HTTP 200, 1137 ms, „Tor bereit“ (Bootstrap ~100 s) |
 | Config-Wechsel Guard/Bridges | ✅ laufendes Tor wird gestoppt; Status „Tor nicht gestartet“ |
 | Guard-Hinweis bei aktiven Bridges | ✅ „Bridges sind aktiv. Tor ignoriert die Guard-Auswahl.“ sichtbar |
+| Guard-Fingerprint non-strict (0036FA…2C68, ForPrivacyNET/DE, sauberer Tor-State) | ✅ Bootstrap ~6 s, Check ONLINE (HTTP 200, 922 ms) |
 | Guard DE (strict) | ⚠ sauberer Fehlschlag ohne Hänger: `TOR_UNAVAILABLE` / `BOOTSTRAP_TIMEOUT` (kein Bootstrap-Fortschritt; frischer Tor-State). |
 | Guard DE (non-strict) | ⚠ sauberer Fehlschlag ohne Hänger: `BOOTSTRAP_TIMEOUT` bei `Bootstrapping 75%` (kein Abschluss innerhalb 90 s; frischer Tor-State). |
 | Guard-Fingerprint strict (009CEE…D1CD, Guard-Relay) | ⚠ sauberer Fehlschlag ohne Hänger: `BOOTSTRAP_TIMEOUT` bei `Starting/0%` (frischer Tor-State). |
@@ -405,4 +406,4 @@ Debug-Paket `app.onionlive.checker.debug` (arm64-v8a) installiert; Release-APKs
 ### Offene Punkte
 
 - Vollständiger Tor-Update-Download/Install-E2E erst mit neuerer kmp-tor-Android-Version und neuerem App-Release testbar.
-- Guard-Einschränkung (Land/Fingerprint, strict/non-strict) bootstrappte auf diesem Gerät/Netz nicht zuverlässig bis „Ready“; Fehlerpfad ist sauber (Timeout + klare Meldung, kein Hänger). Ursache vermutlich netz-/guard-abhängige Erreichbarkeit/Verzögerung; kein Crash, keine stille Fehlkonfiguration.
+- Guard-Einschränkung: Fingerprint non-strict (0036FA…2C68, sauberer Tor-State) bootstrappte erfolgreich und lieferte ONLINE. DE strict/non-strict sowie ein anderer Fingerprint strict liefen auf diesem Gerät/Netz in den jeweiligen Läufen in Timeout (sauberer Fehlerpfad, kein Hänger). Ursache vermutlich guard-/netzabhängige Erreichbarkeit/Verzögerung bei eingeschränkter Guard-Auswahl; kein Crash, keine stille Fehlkonfiguration.
